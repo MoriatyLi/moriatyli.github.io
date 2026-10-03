@@ -53,6 +53,8 @@
     indexSummary: document.getElementById('indexSummary')
   };
 
+  const readerTools = window.MoriatyReader.create({ reader: elements.reader, articles: ARTICLES, openBook });
+
   let activeShelf = 0;
   let shelfStep = 0;
   let currentBook = null;
@@ -861,9 +863,6 @@
     elements.readerTitle.textContent =
       article.displayTitle;
 
-    elements.readerMeta.textContent =
-      `${article.year || 'ARCHIVE'}  ·  ${article.wordCount.toLocaleString('en-US')} 字  ·  ${article.readingTime} 分钟阅读`;
-
     elements.readerTags.replaceChildren(
       ...article.tags.map(
         (tag) =>
@@ -877,6 +876,8 @@
 
     elements.readerContent.innerHTML =
       renderMarkdown(article.markdown);
+
+    readerTools.update(article);
 
     updateReaderNeighbors();
 
@@ -972,6 +973,7 @@
   }
 
   function closeReader() {
+    readerTools.close();
     elements.reader.classList.remove(
       'is-open'
     );
@@ -2383,10 +2385,10 @@
             Array.from(
               elements.reader
                 .querySelectorAll(
-                  'button:not([disabled]), a[href], [tabindex="0"]'
+                  'button:not([disabled]), a[href], input:not([disabled]), summary, [tabindex="0"]'
                 )
             ).filter(
-              (node) => !node.hidden
+              (node) => !node.hidden && node.getClientRects().length > 0
             );
 
           const first =

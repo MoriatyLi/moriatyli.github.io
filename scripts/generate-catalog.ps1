@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'article-metadata.ps1')
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $sourceRoot = Join-Path $repoRoot 'Ariticle_written'
@@ -8,6 +9,7 @@ $reviewPath = Join-Path $dataRoot 'review-needed.json'
 $utf8 = [Text.UTF8Encoding]::new($false)
 $excludedSourceNames = @(
     '数聚新潮——医疗健康合成数据交易的经纪商培育创业模式.md'
+    '计划书.md'
 )
 $spineLabels = @{
     'e58d2dae3eff' = '战火人性'
@@ -228,7 +230,8 @@ foreach ($file in $sourceFiles) {
     $chineseCharCount = $cjkCount
     $latinWords = [regex]::Matches($visibleText, '[A-Za-z0-9]+').Count
     $wordCount = $cjkCount + $latinWords
-    $dateMatch = [regex]::Match(($title + "`n" + $visibleText.Substring(0, [Math]::Min(2400, $visibleText.Length))), '(?<!\d)(?:19|20)\d{2}(?!\d)')
+    try { $dates = Get-ArticleDates $markdown }
+    catch { throw "Invalid metadata in '$($file.Name)': $($_.Exception.Message)" }
     $plainExcerpt = [regex]::Replace($visibleText, '(?m)^\s*#{1,6}\s*|\*\*|__|[*_`~>|]', '')
     $plainExcerpt = [regex]::Replace($plainExcerpt, '\[[^\]]*\]\([^)]*\)|https?://\S+', ' ')
     $plainExcerpt = [regex]::Replace($plainExcerpt, '[\p{Zs}\t\r\n]+', ' ').Trim()
@@ -242,7 +245,9 @@ foreach ($file in $sourceFiles) {
         sourceFiles = [Collections.Generic.List[string]]::new()
         shelf = (Get-Shelf $title)
         type = (Get-ArticleType $title)
-        year = if ($dateMatch.Success) { $dateMatch.Value } else { '' }
+        publishedAt = $dates.publishedAt
+        updatedAt = $dates.updatedAt
+        year = if ($dates.publishedAt) { $dates.publishedAt.Substring(0, 4) } else { '' }
         tags = @($tags.ToArray())
         excerpt = $plainExcerpt
         wordCount = $wordCount

@@ -136,11 +136,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .site-footer { display: flex; justify-content: space-between; padding: 0 clamp(22px, 5vw, 76px) 22px; color: #39352f; font-size: 7px; letter-spacing: .18em; }
 .site-footer { position: relative; z-index: 1; }
 
-.reader { position: fixed; z-index: 20; inset: 0; overflow: auto; padding: 0 22px 70px; background: #050505f7; opacity: 0; pointer-events: none; transition: opacity .32s ease; }
+.reader { position: fixed; z-index: 20; inset: 0; overflow: auto; padding: 0 22px 70px; background: #050505; opacity: 0; pointer-events: none; transition: opacity .32s ease; }
 .reader.is-open { opacity: 1; pointer-events: auto; }
 .reader.is-paper { background: var(--paper); color: #24211d; }
-.reader__top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; width: min(100%, 1190px); margin: 0 auto; padding: 26px 0 18px; border-bottom: 1px solid #ffffff12; background: linear-gradient(180deg,#050505 72%,#05050500); }
-.reader.is-paper .reader__top { border-color: #24211d1a; background: linear-gradient(180deg,var(--paper) 72%,#e8e0d100); }
+.reader__top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; width: min(100%, 1190px); margin: 0 auto; padding: 16px 0; border-bottom: 1px solid #ffffff12; background: #050505; }
+.reader.is-paper .reader__top { border-color: #24211d1a; background: var(--paper); }
 .back-button, .theme-button { padding: 8px 0; border: 0; background: transparent; color: #968d80; font-size: 8px; letter-spacing: .17em; cursor: pointer; }
 .back-button span { margin-right: 8px; color: var(--brass); font-size: 14px; }
 .reader.is-paper .back-button, .reader.is-paper .theme-button { color: #615949; }
@@ -552,6 +552,50 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .hero__content, .hero__chapter, .hero__chapter-arrow { transition: none; }
   .hero.is-exiting .hero__content { transform: none; }
 }
+
+/* Reading tools share the NIGHT/PAPER palette and remain independent of the shelf. */
+.reader { --reader-ink: #d8d2c7; --reader-muted: #aea393; --reader-accent: #c6aa76; --reader-line: #a58a583d; --reader-hover: #a58a5814; overscroll-behavior: contain; }
+.reader.is-paper { --reader-ink: #2b2823; --reader-muted: #6e6250; --reader-accent: #705026; --reader-line: #67563c40; --reader-hover: #67563c0c; color-scheme: light; }
+body.reader-open { overflow: hidden; }
+.reader [hidden] { display: none !important; }
+.reader__actions { display: flex; align-items: center; gap: 20px; }
+.reader__theme { gap: 12px; padding-left: 20px; border-left: 1px solid var(--reader-line); }
+.reader-action { min-height: 44px; padding: 8px 2px; border: 0; background: transparent; color: var(--reader-accent); font: 12px/1.5 "Microsoft YaHei", sans-serif; cursor: pointer; white-space: nowrap; }
+.reader__top .theme-button, .reader__top .back-button { min-height: 44px; }
+.reader__top .back-button { color: var(--reader-muted); }
+.reader :is(button, a, summary, input):focus-visible { outline: 2px solid var(--reader-accent); outline-offset: 4px; border-radius: 2px; }
+.reader-book__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--reader-muted); font-size: 12px; line-height: 1.8; letter-spacing: .03em; }
+.reader-book__meta > span { white-space: nowrap; }
+.reader-copy-status { color: var(--reader-accent); font-size: 12px; line-height: 1.8; }
+.reader-copy-status:empty { display: none; }
+.reader-manual-copy { display: grid; gap: 8px; margin-top: 14px; color: var(--reader-muted); font-size: 12px; }
+.reader-manual-copy input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px; border: 1px solid var(--reader-line); border-radius: 3px; background: transparent; color: var(--reader-ink); font: 14px/1.6 monospace; }
+.reader-toc { margin: 0 0 36px; padding: 0 20px; border: 1px solid var(--reader-line); border-radius: 3px; background: var(--reader-hover); }
+.reader-toc summary { padding: 16px 0; color: var(--reader-accent); font-size: 14px; line-height: 1.6; cursor: pointer; }
+.reader-toc summary span { margin-left: 12px; color: var(--reader-muted); font-size: 11px; }
+.reader-toc ol { margin: 0 0 16px; padding: 0; list-style: none; }
+.reader-toc li { padding-left: calc(var(--chapter-depth, 0) * 18px); }
+.reader-toc__link { width: 100%; min-height: 44px; padding: 9px 8px; border: 0; border-radius: 2px; background: transparent; color: var(--reader-ink); font: 14px/1.8 "Microsoft YaHei", sans-serif; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.reader-toc__link:hover, .reader-related__link:hover { background: var(--reader-hover); color: var(--reader-accent); }
+.reader .prose > :first-child { margin-top: 0; }
+.reader .prose :is(h2, h3, h4, h5, h6):focus-visible { outline: none; text-decoration: underline; text-decoration-color: var(--reader-accent); text-underline-offset: 8px; }
+.reader-related { margin-top: 64px; padding-top: 26px; border-top: 1px solid var(--reader-line); }
+.reader-related__eyebrow { margin: 0 0 10px; color: var(--reader-muted); font: 9px/1.6 Georgia, serif; letter-spacing: .2em; }
+.reader-related h2 { margin: 0 0 18px; color: var(--reader-accent); font: 400 23px/1.5 "Noto Serif CJK SC", "Songti SC", SimSun, serif; }
+.reader-related ul { margin: 0; padding: 0; list-style: none; }
+.reader-related li + li { border-top: 1px solid var(--reader-line); }
+.reader-related__link { display: flex; flex-direction: column; gap: 7px; padding: 18px 10px; color: var(--reader-ink); text-decoration: none; }
+.reader-related__link strong { font: 400 17px/1.7 "Noto Serif CJK SC", "Songti SC", SimSun, serif; overflow-wrap: anywhere; }
+.reader-related__link span { color: var(--reader-muted); font-size: 11px; line-height: 1.7; }
+.reader__bottom { margin-top: 36px; }
+@media (max-width: 759px) {
+  .reader__top { flex-wrap: wrap; gap: 0 16px; padding: 8px 0; }
+  .reader__actions { justify-content: flex-end; gap: 16px; margin-left: auto; }
+  .reader__theme { gap: 12px; padding-left: 12px; }
+  .reader-book { margin-top: 30px; }
+  .reader-toc { padding-inline: 14px; margin-bottom: 28px; }
+  .reader-toc__link { font-size: 13px; }
+}
   </style>
   <link rel="stylesheet" href="styles.css">
   <style id="photo-styles"></style>
@@ -704,9 +748,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   <section class="reader" id="reader" role="dialog" aria-modal="true" aria-label="文章阅读器" aria-hidden="true" inert>
     <div class="reader__top">
       <button class="back-button" id="readerBack" type="button"><span aria-hidden="true">←</span> BACK TO LIBRARY</button>
-      <div class="reader__theme" aria-label="阅读主题">
-        <button class="theme-button is-active" id="themeNight" type="button" aria-pressed="true">NIGHT</button>
-        <button class="theme-button" id="themePaper" type="button" aria-pressed="false">PAPER</button>
+      <div class="reader__actions">
+        <button class="reader-action" id="readerTocButton" type="button" aria-controls="readerToc" hidden>目录</button>
+        <button class="reader-action" id="readerCopy" type="button">复制链接</button>
+        <div class="reader__theme" aria-label="阅读主题">
+          <button class="theme-button is-active" id="themeNight" type="button" aria-pressed="true">NIGHT</button>
+          <button class="theme-button" id="themePaper" type="button" aria-pressed="false">PAPER</button>
+        </div>
       </div>
     </div>
     <article class="reader-book" id="readerBook" tabindex="-1">
@@ -714,8 +762,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       <h1 id="readerTitle"></h1>
       <div class="reader-book__meta" id="readerMeta"></div>
       <div class="reader-book__tags" id="readerTags"></div>
+      <p class="reader-copy-status" id="readerCopyStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+      <label class="reader-manual-copy" id="readerManualCopy" hidden>文章链接
+        <input id="readerLink" type="text" readonly spellcheck="false">
+      </label>
       <hr>
+      <details class="reader-toc" id="readerToc" hidden>
+        <summary>文章目录 <span id="readerTocCount"></span></summary>
+        <nav aria-label="文章章节"><ol id="readerTocList"></ol></nav>
+      </details>
       <div class="prose" id="readerContent"></div>
+      <section class="reader-related" id="readerRelated" aria-labelledby="readerRelatedTitle" hidden>
+        <p class="reader-related__eyebrow">CONTINUE READING</p>
+        <h2 id="readerRelatedTitle">相关文章</h2>
+        <ul id="readerRelatedList"></ul>
+      </section>
       <nav class="reader__bottom" aria-label="相邻文章">
         <button class="reader-nav" id="bookPrev" type="button"><span>← PREVIOUS BOOK</span><strong></strong></button>
         <button class="reader-nav reader-nav--center" id="readerReturn" type="button"><span>RETURN TO SHELF</span></button>
@@ -751,7 +812,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   </dialog>
 
   <script src="data/articles.js"></script>
-  <script src="app.js?v=20260927-2"></script>
+  <script src="reader.js?v=20261003-1"></script>
+  <script src="app.js?v=20261003-1"></script>
   <script src="assets/moriaty-observer-particles.js"></script>
   <script src="thought-tree.js?v=20260929-1"></script>
   <script src="photo-gallery.js"></script>

@@ -1,0 +1,27 @@
+# 阅读器验证
+
+日期和目录测试不需要安装依赖：
+
+```powershell
+pwsh -NoProfile -File tests/article-metadata.Tests.ps1
+pwsh -NoProfile -File scripts/generate-catalog.ps1
+node --test tests/catalog.test.cjs
+node --check reader.js
+node --check app.js
+```
+
+`tests/reader.browser.js` 是接受 Playwright `page` 参数的异步函数。在仓库根目录启动静态 HTTP 服务，监听 `127.0.0.1:4173`，然后用 Playwright MCP 的 `browser_run_code_unsafe` 工具，指定 `filename: "tests/reader.browser.js"`。也可以在现有 Playwright 环境中读取文件，求值为函数并调用，断言返回的 `failed` 等于 0。测试不访问线上站点，不修改文章文件。
+
+浏览器用例覆盖：
+
+- 《正义》重复标题去除、六节目录、章节定位、保留文章 hash。
+- 明确发布日期和缺失日期、修订日期的呈现。
+- NIGHT/PAPER 的不透明背景及跳转后主题保留。
+- 复制成功反馈与剪贴板拒绝后的手动复制；测试替换剪贴板 API，不覆盖系统剪贴板。
+- 相关文章排除自身、无关内容，点击后与重新加载后的正文一致。
+- 390px 手机目录、320px 控件布局、键盘焦点循环和目录展开。
+- 《夏夜同游》等无章节短文，以及同名章节、引用标题、代码中的标题和不同开篇标题。
+
+最后一组测试使用页面级临时目录数据，结束后移除路由拦截，恢复真实目录。截图还应检查桌面 NIGHT、手机 PAPER 和文末相关文章。
+
+2026-10-03 验证：21 项浏览器用例通过，3 项目录测试通过，日期格式/有效性/先后顺序测试通过。生成前后都是 92 篇；除 `publishedAt`、`updatedAt`、`year` 外，所有文章记录字段完全一致。

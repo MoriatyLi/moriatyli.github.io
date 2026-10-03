@@ -4,7 +4,7 @@
 
 ## 1. 了解实际加载关系
 
-`Ariticle_written/*.md` → `scripts/generate-catalog.ps1` → `data/articles.js` → `index.html` / `app.js` → 书架、Search、Index 和阅读器。
+`Ariticle_written/*.md` → `scripts/generate-catalog.ps1` → `data/articles.js` → `index.html` / `app.js` / `reader.js` → 书架、Search、Index 和阅读器。
 
 `Ariticle_written` 是仓库现有拼写，请保持一致。网页实际读取 `window.MORIATY_ARTICLES`，目录中包含正文；浏览器不会自动扫描 Markdown 文件，也不会在打开文章时重新读取源文件。因此新增和修改原文后都要同步生成目录。
 
@@ -17,10 +17,17 @@
 ```markdown
 # 文章完整标题
 
+发布日期: 2026-03-15
+修订日期: 2026-10-03
+
 正文……
 ```
 
-当前脚本没有解析 YAML front matter 的逻辑，不要假设写入 `title:`、`date:`、`tags:` 即可指定网站元数据。也不要把操作说明放进文章目录，它会被当成文章扫描。
+示例日期仅用于说明格式，请填入真实日期；日期未知时省略对应行。生成器只读取文章开头（可选 H1 后）的元数据区，允许 `作品状态`、`作者`、`类别`、`发布日期`、`修订日期`（或 `更新日期`），遇到正文或章节标题便停止。日期支持 `2026-03-15`、`2026年3月15日`、`2026/3/15`；无效日期、冲突日期和早于发布日期的修订日期会阻止生成，并报告文件名。
+
+生成记录包含 `publishedAt` 和 `updatedAt`，格式为 `YYYY-MM-DD`，缺失时为空字符串。阅读器不使用引用年份、文件创建/修改时间或上传时间推测日期；没有发布日期时显示“发布日期未记录”，没有修订日期时不显示修订项。只有已确认的发布日期参与 Index 年份筛选。
+
+当前脚本仍不解析 YAML front matter，不要假设写入 `title:`、`date:`、`tags:` 即可指定元数据。也不要把操作说明放进文章目录，它会被当成文章扫描。
 
 ## 3. 计算 ID，补上必填书脊短名
 
@@ -98,11 +105,23 @@ $records = @($catalogJson | ConvertFrom-Json)
 $sourceName = '新文章.md'
 $book = @($records | Where-Object { $_.sourceFiles -contains $sourceName })
 if ($book.Count -ne 1) { throw '未找到唯一的新文章记录，请检查复核名单、去重和文件名。' }
-$book | Select-Object id, slug, title, displayTitle, shelf, type, year, tags, spineLabel, wordCount, readingTime
+$book | Select-Object id, slug, title, displayTitle, shelf, type, publishedAt, updatedAt, year, tags, spineLabel, wordCount, readingTime
 Get-Content -LiteralPath 'data/review-needed.json' -Raw -Encoding UTF8
 ```
 
-确认正文非空、首尾完整，ID 无冲突，分类、标题、书脊短名正确。年份尤其要检查：当前规则从标题及正文前 2400 字符中提取第一个 19xx/20xx 年份，可能误把文献年份当成文章年份。例如本次经济学文章自动得到 `1962`，来源是 Arrow 的引用，并不代表写作日期。这是当前实现的限制；需要准确年份时，应先明确实际日期，再在生成器中增加明确的元数据规则或覆盖机制并重新生成。
+确认正文非空、首尾完整，ID 无冲突，分类、标题、书脊短名正确。`year` 只取 `publishedAt` 的年份；缺少发布日期时为空。旧规则曾把经济学文章引用的 Arrow (1962) 识别为文章年份，该推测规则已移除。
+
+阅读器会去除与文章标题相同的首个正文标题，源 Markdown 保持原样。章节目录取正文标题，排除引用块和代码中的标题；没有章节的短文不显示空目录。手机目录默认收起，顶部“目录”可以重新展开。相关文章优先根据共同标签及同一书架选取最多三篇，不推荐自身或无关联内容。
+
+日期解析和生成结果可用以下命令检查：
+
+```powershell
+pwsh -NoProfile -File tests/article-metadata.Tests.ps1
+pwsh -NoProfile -File scripts/generate-catalog.ps1
+node --test tests/catalog.test.cjs
+```
+
+完整阅读器浏览器回归步骤及用例见 [阅读器测试说明](../testing/reader.md)。
 
 ## 7. 页面检查与发布
 
@@ -124,6 +143,6 @@ Get-Content -LiteralPath 'data/review-needed.json' -Raw -Encoding UTF8
 | 标题乱码或缺席 | 检查 UTF-8、首个 H1 和 `data/review-needed.json` |
 | 出现在错误书架 | 检查标题关键词及 `$shelves` 的先后顺序 |
 | 改名后旧链接失效 | ID 依赖源文件名；核对新 ID、标签映射和已有引用 |
-| 年份变成旧年代 | 检查正文前部的引用年份，不要直接把它当成发布日期 |
+| 发布日期未记录 | 在文章开头的元数据区补充真实 `发布日期`，再重新生成目录；不要使用正文引用年份 |
 | 本地正常但线上还是旧内容 | 核对推送分支、部署提交 SHA、部署结果，再排除浏览器缓存 |
 
