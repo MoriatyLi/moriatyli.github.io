@@ -4,7 +4,7 @@
 
 ## 1. 了解实际加载关系
 
-`Ariticle_written/*.md` → `scripts/generate-catalog.ps1` → `data/articles.js` → `index.html` / `app.js` / `reader.js` → 书架、Search、Index 和阅读器。
+`Ariticle_written/*.md` → `scripts/generate-catalog.ps1` → `data/articles.js` → `index.html` / `app.js` / `article-markdown.js` / `reader.js` → 书架、Search、Index 和阅读器。
 
 `Ariticle_written` 是仓库现有拼写，请保持一致。网页实际读取 `window.MORIATY_ARTICLES`，目录中包含正文；浏览器不会自动扫描 Markdown 文件，也不会在打开文章时重新读取源文件。因此新增和修改原文后都要同步生成目录。
 
@@ -122,6 +122,18 @@ node --test tests/catalog.test.cjs
 ```
 
 完整阅读器浏览器回归步骤及用例见 [阅读器测试说明](../testing/reader.md)。
+
+## 阅读排版规则
+
+`article-markdown.js` 使用本地 Marked 和 KaTeX 渲染，依赖及许可证在 `assets/vendor/`。无需外部 CDN。它只调整显示，保留 Markdown 原文、目录记录与文章 ID。
+
+建议使用 `## 章节`、`### 小节` 和标准 `1. 项目` 列表。阅读器也识别独立的短中文章节名（例如 `一、前言`、`（一）背景`）和独立加粗标题，修复中文段落的导出缩进及紧凑数字列表。原有列表编号会保留，不会把 `9.30` 等日期改为列表。诗歌保留逐行换行，《公子风雅录》按篇章、诗题和短诗句组织。
+
+公式支持 `\(...\)`、`\[...\]`、`$...$`、`$$...$$`；显示公式、表格和代码块超宽时在各自容器内滚动。公式无法解析时保留原式。原始 HTML 按文本显示，链接与图片地址经过筛选。
+
+图片可以使用完整的 PNG/JPEG/GIF/WebP base64 数据、站内 `assets/`、`raw/`、`Ariticle_written/` 路径或 HTTPS 地址。相对文件名应改成实际站内路径，并提交相应资源；`data:image/...;base64...` 是截断占位，不能还原图片。当前 10 篇共 19 处缺失引用显示“原文图片资源缺失”，详见 [排版检查报告](../audits/2026-10-04-formatting.md)。
+
+《在人性与性别标签之间自适应》的导出表格缺少续行首个空白单元格，渲染器对该源文件做了定向修复。新表格应为每行补齐单元格，不要依赖这一特例。阅读样式同时保存在 `styles.css` 和 `index.html` 的内嵌样式中，修改时保持一致。
 
 ## 7. 页面检查与发布
 

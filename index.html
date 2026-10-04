@@ -596,8 +596,59 @@ body.reader-open { overflow: hidden; }
   .reader-toc { padding-inline: 14px; margin-bottom: 28px; }
   .reader-toc__link { font-size: 13px; }
 }
+
+/* Article typography: comfortable measure, clear hierarchy, and contained wide content. */
+.reader-book { max-width: 760px; }
+.reader-book h1 { text-wrap: balance; }
+.prose { font-size: 18px; line-height: 1.9; line-break: strict; word-break: normal; }
+.prose :is(h2,h3,h4,h5,h6) { margin: 2.1em 0 .8em; color: var(--reader-ink); font-weight: 600; line-height: 1.5; text-wrap: pretty; }
+.prose h2 { padding-bottom: .45em; border-bottom: 1px solid var(--reader-line); font-size: 1.4em; }
+.prose h3 { font-size: 1.18em; }
+.prose :is(h4,h5,h6) { font-size: 1em; }
+.prose p { margin: 0 0 1.1em; }
+.prose :is(ul,ol) { padding-left: 1.7em; margin-block: .7em 1.3em; }
+.prose li { padding-left: .15em; margin-block: .5em; }
+.prose li::marker { color: var(--reader-accent); font-variant-numeric: tabular-nums; }
+.prose li > :last-child { margin-bottom: 0; }
+.prose li > :is(ul,ol) { margin-block: .4em; }
+.prose blockquote { padding: .65em 1em; border-left: 3px solid var(--reader-accent); background: var(--reader-hover); color: var(--reader-muted); }
+.prose blockquote > :last-child { margin-bottom: 0; }
+.prose .article-metadata { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0 0 30px; padding: 16px 20px; border-left: 2px solid var(--reader-line); color: var(--reader-muted); background: var(--reader-hover); font: 13px/1.8 "Microsoft YaHei", sans-serif; }
+.prose .article-metadata dt { color: var(--reader-accent); }
+.prose .article-metadata dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.prose .table-wrap { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--reader-line); border-radius: 3px; }
+.prose table { width: 100%; min-width: 420px; font-size: 14px; line-height: 1.8; }
+.prose .table-wrap--single table { min-width: 0; }
+.prose :is(th,td) { min-width: 95px; padding: 12px 14px; border-color: var(--reader-line); vertical-align: top; overflow-wrap: break-word; }
+.prose th { background: var(--reader-hover); }
+.prose tbody tr:nth-child(even) { background: var(--reader-hover); }
+.prose pre { max-width: 100%; overflow-x: auto; white-space: pre; tab-size: 4; font-size: 14px; }
+.prose code { overflow-wrap: anywhere; }
+.prose pre code { overflow-wrap: normal; }
+.prose img { max-height: 80vh; object-fit: contain; border-radius: 3px; }
+.prose .image-missing { display: block; margin: 16px 0; padding: 14px 20px; border: 1px dashed var(--reader-line); border-radius: 3px; color: var(--reader-muted); background: var(--reader-hover); font: 13px/1.8 "Microsoft YaHei", sans-serif; text-align: center; }
+.prose .math-block { max-width: 100%; margin: 1.5em 0; padding: 16px 8px; overflow-x: auto; overflow-y: hidden; background: var(--reader-hover); border-radius: 3px; font-size: .95em; }
+.prose .katex-display { margin: 0; }
+.prose .katex-display > .katex { display: inline-block; min-width: 100%; text-align: center; }
+.prose .katex { position: relative; color: var(--reader-ink); }
+.prose .math-error { white-space: pre-wrap; }
+.reader.is-paper .prose :is(h2,h3,h4,h5,h6) { color: var(--reader-ink); }
+.reader.is-paper .prose code { background: #67563c10; }
+.reader.is-paper .prose pre code { background: none; }
+.reader-toc ol { max-height: 360px; overflow-y: auto; overscroll-behavior-y: contain; padding-right: 6px; }
+@media (max-width: 759px) {
+  .reader { padding-inline: 20px; }
+  .prose { font-size: 17px; line-height: 1.85; }
+  .prose h2 { font-size: 1.25em; }
+  .prose h3 { font-size: 1.1em; }
+  .prose .article-metadata { padding: 12px 14px; gap: 5px 12px; }
+  .prose .math-block { font-size: .87em; padding-inline: 8px; }
+  .prose :is(th,td) { min-width: 90px; padding: 10px 12px; }
+  .reader-toc ol { max-height: 45vh; }
+}
   </style>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
   <style id="photo-styles"></style>
   <link rel="stylesheet" href="photo-gallery.css">
   <script>
@@ -812,8 +863,11 @@ body.reader-open { overflow: hidden; }
   </dialog>
 
   <script src="data/articles.js"></script>
-  <script src="reader.js?v=20261003-1"></script>
-  <script src="app.js?v=20261003-1"></script>
+  <script src="assets/vendor/marked/marked.umd.js"></script>
+  <script src="assets/vendor/katex/katex.min.js"></script>
+  <script src="article-markdown.js?v=20261004-1"></script>
+  <script src="reader.js?v=20261004-1"></script>
+  <script src="app.js?v=20261004-1"></script>
   <script src="assets/moriaty-observer-particles.js"></script>
   <script src="thought-tree.js?v=20260929-1"></script>
   <script src="photo-gallery.js"></script>
