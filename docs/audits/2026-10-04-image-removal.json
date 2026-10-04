@@ -1,0 +1,19 @@
+{
+  "date": "2026-10-04",
+  "removedReferences": 19,
+  "changedSourceFiles": 10,
+  "catalogCount": 92,
+  "articleWordingAndIdentity": "preserved",
+  "browser": {
+    "articles": 92,
+    "checks": 368,
+    "overflow": [],
+    "rawFormulas": [],
+    "formulaErrors": [],
+    "rawMetadata": 0,
+    "missingImages": 0,
+    "imageFailures": 0,
+    "duplicateTitles": 0,
+    "mismatchedDirectories": 0
+  }
+}
