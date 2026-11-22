@@ -22,7 +22,8 @@
     'c34e89b3fd5d04645243b88a61882cb3',
     'c8923bd0a690c500eb2ccbf92c89e037',
     'cd3778d87bc6d9ae61402ed6b9cd65e7',
-    'ead575459fc97b44a34edaba1391d991'
+    'ead575459fc97b44a34edaba1391d991',
+    'bronze-and-dove'
   ];
 
   const photos = photoNames.map(name => ({
