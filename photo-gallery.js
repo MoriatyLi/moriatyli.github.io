@@ -2,6 +2,7 @@
   'use strict';
 
   const photoNames = [
+    'bronze-and-dove',
     '5f31ba0b600aaf1bf61f41f5807894e9',
     '7fe27909cf76beda9615a64a626aab29',
     '78fde12f81ed9cebb2f06ad859aa9e50',
@@ -22,8 +23,7 @@
     'c34e89b3fd5d04645243b88a61882cb3',
     'c8923bd0a690c500eb2ccbf92c89e037',
     'cd3778d87bc6d9ae61402ed6b9cd65e7',
-    'ead575459fc97b44a34edaba1391d991',
-    'bronze-and-dove'
+    'ead575459fc97b44a34edaba1391d991'
   ];
 
   const photos = photoNames.map(name => ({
@@ -61,9 +61,11 @@
   let opened = false;
 
   photos.forEach((photo, index) => {
-    const y = 1 - (index / (photos.length - 1)) * 2;
+    // Start the archive on a forward-facing tile of the sphere.
+    const sphereIndex = (index + 6) % photos.length;
+    const y = 1 - (sphereIndex / (photos.length - 1)) * 2;
     const ring = Math.sqrt(Math.max(0, 1 - y * y));
-    const angle = index * goldenAngle;
+    const angle = sphereIndex * goldenAngle;
 
     const x = Math.cos(angle) * ring;
     const z = Math.sin(angle) * ring;
@@ -76,7 +78,7 @@
      */
     const card = document.createElement('div');
 
-    card.className = index === 19
+    card.className = photoNames[index] === 'cd3778d87bc6d9ae61402ed6b9cd65e7'
       ? 'card tall'
       : 'card';
 
