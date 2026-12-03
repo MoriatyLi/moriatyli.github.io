@@ -2075,11 +2075,21 @@
         if (
           event.target instanceof Element &&
           event.target.closest(
-            '#photos, #viewer'
+            '#photos, #viewer, #thoughtTree'
           )
         ) {
           return;
         }
+
+        const thoughtSection =
+          document.getElementById('thoughtTree');
+        const thoughtRect =
+          thoughtSection?.getBoundingClientRect();
+        const thoughtInFocus =
+          Boolean(thoughtRect) &&
+          Math.min(thoughtRect.bottom, window.innerHeight) -
+            Math.max(thoughtRect.top, 0) >
+            window.innerHeight * 0.45;
 
         if (
           event.key === '/' &&
@@ -2103,6 +2113,7 @@
         }
 
         if (
+          !thoughtInFocus &&
           elements.backdrop.hidden &&
           !currentBook &&
           event.key === 'ArrowLeft'
@@ -2115,6 +2126,7 @@
         }
 
         if (
+          !thoughtInFocus &&
           elements.backdrop.hidden &&
           !currentBook &&
           event.key === 'ArrowRight'

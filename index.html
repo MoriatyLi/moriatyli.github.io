@@ -316,44 +316,96 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .thought-tree--fallback .thought-tree__fallback { display: block; }
 .thought-tree__veil { position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg,#0002 0%,transparent 23%,transparent 78%,#0005 100%); pointer-events: none; }
 .thought-tree__bubble {
-  --bubble-shift: clamp(30px, 6vh, 80px);
   position: absolute;
   z-index: 4;
-  top: clamp(12px, 2.2vh, 28px);
+  top: clamp(54px, 7vh, 88px);
   left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: min(620px, calc(100% - 20px));
-  height: clamp(180px, 20vh, 216px);
+  gap: 10px;
+  width: min(640px, calc(100% - 24px));
+  min-height: clamp(166px, 19vh, 206px);
   box-sizing: border-box;
-  padding: 0;
+  padding: 36px clamp(68px, 13%, 116px);
   border: 0;
   background: transparent;
   color: #fff0d8;
   opacity: 0;
   visibility: hidden;
-  transform: translate(-50%, var(--bubble-shift)) scale(.97);
-  transition: opacity 220ms ease, transform 320ms ease, visibility 220ms;
+  transform: translate(-50%, 8px) scale(.97);
+  transition: opacity 240ms ease, transform 320ms cubic-bezier(.22, 1, .36, 1), visibility 240ms;
   pointer-events: none;
 }
 .thought-tree__bubble::before {
   position: absolute;
   z-index: 0;
-  inset: 0;
-  background: url("assets/thought-nebula-ring.png") center / 100% 100% no-repeat;
-  mix-blend-mode: screen;
-  mask-image: radial-gradient(ellipse, #000 48%, #000d 73%, transparent 100%);
+  inset: -12px -18px;
+  background: url("assets/thought-nebula-ring.webp") center / 100% 100% no-repeat;
+  mask-image: radial-gradient(ellipse 48% 44% at 50% 50%, #000 38%, #000c 66%, transparent 95%);
   content: "";
-  transform: scale(1.08, 1.1);
+  pointer-events: none;
   animation: thought-nebula 6s ease-in-out infinite;
   animation-play-state: paused;
 }
-.thought-tree__bubble.is-visible { opacity: 1; visibility: visible; transform: translate(-50%, var(--bubble-shift)) scale(1); }
+.thought-tree__bubble.is-visible { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); }
+.thought-tree__bubble.is-visible.is-pinned { pointer-events: auto; }
 .thought-tree__bubble.is-visible::before { animation-play-state: running; }
-.thought-tree__bubble p { position: relative; z-index: 1; width: 58%; margin: 0; color: #fff0d8; font: 400 clamp(16px, 1.3vw, 19px)/1.7 Georgia, "Songti SC", "SimSun", serif; text-align: center; text-wrap: pretty; overflow-wrap: anywhere; text-shadow: 0 2px 8px #000, 0 0 15px #000; }
-@keyframes thought-nebula { 0%, 100% { opacity: .83; filter: brightness(.95); } 50% { opacity: 1; filter: brightness(1.12); } }
+.thought-tree__bubble p {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 24em;
+  margin: 0;
+  color: #fff1dc;
+  font: 400 clamp(16px, 1.3vw, 19px)/1.72 Georgia, "Noto Serif CJK SC", "Songti SC", "SimSun", serif;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  text-shadow: 0 2px 10px #000e, 0 0 18px #000c;
+  user-select: text;
+}
+.thought-tree__bubble-actions {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity 200ms ease, transform 200ms ease, visibility 200ms;
+  pointer-events: none;
+}
+.thought-tree__bubble.is-pinned .thought-tree__bubble-actions {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.thought-tree__bubble-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 10px;
+  border: 1px solid #d8a65d48;
+  border-radius: 999px;
+  background: #140e07cc;
+  color: #dfc391;
+  font: 400 11px/1.4 "Microsoft YaHei", sans-serif;
+  letter-spacing: .12em;
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease, background 180ms ease;
+}
+.thought-tree__bubble-btn:hover,
+.thought-tree__bubble-btn:focus-visible {
+  border-color: #f3ce88;
+  background: #271a0de6;
+  color: #fff3da;
+}
+@keyframes thought-nebula { 0%, 100% { opacity: .86; filter: brightness(.96); } 50% { opacity: 1; filter: brightness(1.1); } }
 @media (prefers-reduced-motion: reduce) { .thought-tree__bubble::before { animation: none; } }
 .thought-tree__nodes { position: absolute; z-index: 3; inset: 0; pointer-events: none; }
 .thought-node {
@@ -365,7 +417,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, #120d07e6 0, #140e08a6 24%, #140e0833 49%, transparent 70%);
+  background: radial-gradient(circle, #120d07b8 0, #140e0866 26%, transparent 62%);
   transform: translate(-50%, -50%);
   opacity: 0;
   cursor: pointer;
@@ -376,22 +428,79 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .thought-tree--ready .thought-node { opacity: 1; pointer-events: auto; }
 .thought-node::before, .thought-node::after { grid-area: 1 / 1; content: ""; border-radius: 50%; pointer-events: none; }
-.thought-node::before { width: 19px; height: 19px; border: 1px solid #f2cc849e; box-shadow: 0 0 8px #d9aa474a; animation: thought-beacon 3.8s ease-in-out infinite; animation-delay: var(--pulse-delay, 0s); }
-.thought-node::after { width: 7px; height: 7px; background: #fff1ca; box-shadow: 0 0 5px #fff0c7, 0 0 12px #e4ad57, 0 0 21px #d898428c; transition: transform 160ms ease; }
-.thought-node.is-active::before, .thought-node.is-pinned::before { animation: none; border-color: #fff0c4; transform: scale(1.24); box-shadow: 0 0 14px #f3c87699; }
-.thought-node.is-active::after, .thought-node.is-pinned::after { transform: scale(1.35); }
+.thought-node::before {
+  width: 19px;
+  height: 19px;
+  border: 1px solid #f2cc8494;
+  box-shadow: 0 0 8px #d9aa4742;
+  animation: thought-beacon 3.8s ease-in-out infinite;
+  animation-delay: var(--pulse-delay, 0s);
+  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+.thought-node::after {
+  width: 7px;
+  height: 7px;
+  background: #fff1ca;
+  box-shadow: 0 0 5px #fff0c7, 0 0 12px #e4ad57, 0 0 21px #d898428c;
+  transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+/* Preview (hover / keyboard focus) state */
+.thought-node.is-active::before {
+  animation: none;
+  border-color: #f6d897;
+  transform: scale(1.22);
+  box-shadow: 0 0 12px #e9be6980;
+}
+.thought-node.is-active::after {
+  transform: scale(1.25);
+}
+/* Pinned (locked) state: unmistakable double brass halo */
+.thought-node.is-pinned::before {
+  animation: thought-pinned-pulse 3s ease-in-out infinite;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid #fff3cf;
+  box-shadow: 0 0 0 4px #d8a65d30, 0 0 16px #f3c876b8, inset 0 0 6px #fff0c455;
+}
+.thought-node.is-pinned::after {
+  transform: scale(1.42);
+  background: #ffffff;
+  box-shadow: 0 0 6px #fff, 0 0 16px #ffd484, 0 0 28px #e4a446b3;
+}
+.thought-node.is-pinned:not(.is-active)::before {
+  opacity: .72;
+}
 .thought-node:focus-visible { outline: 1px solid #fff0c4; outline-offset: 2px; }
 @keyframes thought-beacon { 0%, 100% { transform: scale(.9); opacity: .65; } 50% { transform: scale(1.1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .thought-node::before { animation: none; } }
-.thought-tree__hint { position: absolute; z-index: 4; right: 18px; bottom: clamp(22px, 5.5vh, 58px); left: 18px; margin: 0; color: #947a58; font: 8px/1.6 Arial, sans-serif; letter-spacing: .24em; text-align: center; }
-.thought-tree__hint-mark { padding-right: 9px; color: #d8a65d; font-size: 11px; }
+@keyframes thought-pinned-pulse { 0%, 100% { transform: scale(1.12); opacity: .92; } 50% { transform: scale(1.24); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .thought-node::before, .thought-node.is-pinned::before { animation: none; } }
+.thought-tree__hint {
+  position: absolute;
+  z-index: 4;
+  right: 18px;
+  bottom: clamp(14px, 2.8vh, 28px);
+  left: 18px;
+  margin: 0;
+  color: #b49a74;
+  font: 400 10px/1.6 Inter, "Microsoft YaHei", sans-serif;
+  letter-spacing: .18em;
+  text-align: center;
+  text-shadow: 0 1px 6px #000e;
+}
+.thought-tree__hint-mark { padding-right: 8px; color: #e2b267; font-size: 11px; }
+.thought-tree__hint--touch { display: none; }
+@media (hover: none), (pointer: coarse) {
+  .thought-tree__hint--desktop { display: none; }
+  .thought-tree__hint--touch { display: inline; }
+}
 .thought-tree__noscript { position: absolute; bottom: 45px; color: #96805b; font: 12px Georgia, serif; text-align: center; }
 
 @media (max-width: 700px) {
-  .thought-tree { min-height: max(860px, 100svh); min-height: max(860px, 100dvh); }
-  .thought-tree__bubble { top: 64px; height: 220px; }
-  .thought-tree__bubble p { width: 64%; font-size: 14px; line-height: 1.6; }
-  .thought-tree__hint { bottom: 24px; font-size: 9px; letter-spacing: .08em; }
+  .thought-tree { min-height: max(840px, 100svh); min-height: max(840px, 100dvh); }
+  .thought-tree__bubble { top: 68px; width: min(560px, calc(100% - 16px)); min-height: 174px; padding: 34px 44px; }
+  .thought-tree__bubble::before { inset: -10px -12px; }
+  .thought-tree__bubble p { max-width: 19em; font-size: 14.5px; line-height: 1.68; }
+  .thought-tree__hint { bottom: 16px; font-size: 10.5px; letter-spacing: .08em; }
 }
 
 /* Keep the portrait unobscured until its particles have formed the tree. */
@@ -652,9 +761,9 @@ body.reader-open { overflow: hidden; }
   <style id="photo-styles"></style>
   <link rel="stylesheet" href="photo-gallery.css">
   <script>
-    // The local preview serves CSS as application/octet-stream; inline styles are the fallback.
-    // Refresh their source from disk on HTTP so edits to either stylesheet appear after reload.
-    if (location.protocol === 'http:' || location.protocol === 'https:') {
+    // Local preview servers may serve CSS as application/octet-stream; inline styles are the fallback.
+    // Refresh from disk only on localhost so production GitHub Pages uses normal browser caching.
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
       [['site-styles', 'styles.css'], ['photo-styles', 'photo-gallery.css']].forEach(([id, path]) => {
         fetch(path, { cache: 'no-store' })
           .then(response => response.ok ? response.text() : Promise.reject())
@@ -780,9 +889,13 @@ body.reader-open { overflow: hidden; }
     <div class="thought-tree__veil" aria-hidden="true"></div>
     <div class="thought-tree__bubble" id="thoughtBubble" aria-hidden="true" role="status" aria-live="polite" aria-atomic="true">
       <p id="thoughtBubbleText"></p>
+      <div class="thought-tree__bubble-actions">
+        <button class="thought-tree__bubble-btn" id="thoughtCopy" type="button" aria-label="复制当前思想">复制</button>
+        <button class="thought-tree__bubble-btn" id="thoughtClose" type="button" aria-label="收起当前思想">收起 ×</button>
+      </div>
     </div>
     <div class="thought-tree__nodes" id="thoughtNodes" role="group" aria-label="树冠上的 27 个思想光点" inert></div>
-    <p class="thought-tree__hint"><span class="thought-tree__hint-mark" aria-hidden="true">✦</span> 悬停光点阅读 · 点击固定 · 再次点击或 ESC 收起</p>
+    <p class="thought-tree__hint"><span class="thought-tree__hint-mark" aria-hidden="true">✦</span><span class="thought-tree__hint--desktop">悬停光点阅读 · 点击固定 · ← → 切换 · ESC 收起</span><span class="thought-tree__hint--touch">轻点光点阅读 · 再次点击或点空白收起</span></p>
     <noscript><p class="thought-tree__noscript">The thought tree is a quiet map of observation, order, and time.</p></noscript>
   </section>
   </main>
@@ -867,9 +980,9 @@ body.reader-open { overflow: hidden; }
   <script src="assets/vendor/katex/katex.min.js"></script>
   <script src="article-markdown.js?v=20261004-1"></script>
   <script src="reader.js?v=20261004-1"></script>
-  <script src="app.js?v=20261203-1"></script>
+  <script src="app.js?v=20261203-2"></script>
   <script src="assets/moriaty-observer-particles.js"></script>
-  <script src="thought-tree.js?v=20261203-1"></script>
+  <script src="thought-tree.js?v=20261203-2"></script>
   <script src="photo-gallery.js?v=20261122-dove"></script>
 </body>
 </html>

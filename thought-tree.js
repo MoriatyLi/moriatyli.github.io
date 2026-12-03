@@ -9,6 +9,9 @@
 
   const bubble = document.getElementById('thoughtBubble');
   const bubbleText = document.getElementById('thoughtBubbleText');
+  const copyButton = document.getElementById('thoughtCopy');
+  const closeButton = document.getElementById('thoughtClose');
+  const hintElement = section.querySelector('.thought-tree__hint');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   // Precomputed samples work over file:// as well as HTTP, without a tainted Canvas.
   const posterData = window.MORIATY_POSTER;
@@ -64,9 +67,12 @@
   let treeTop = 0;
   let treeHeight = 0;
   let treeWidthRatio = .64;
+  let bubbleBottomY = 0;
   let particles = [];
   let ambientParticles = [];
   let raf = 0;
+  let resizeTimer = 0;
+  let copyTimer = 0;
   let started = false;
   let ready = false;
   let isInView = false;
@@ -104,16 +110,31 @@
   }
 
   function layoutTree() {
-    // A permanent upper stage keeps the entire halo clear of the crown, including when hidden.
-    treeTop = bubble.offsetTop + bubble.offsetHeight + 18;
-    treeHeight = Math.max(260, height * .96 - treeTop);
-    treeWidthRatio = Math.min(.78, .64 + Math.max(0, 1.3 - width / height) * .2);
+    // Measure actual visual bottom of the bubble (including any transform) and reserve room above the bottom hint.
+    const sectionRect = section.getBoundingClientRect();
+    const bubbleRect = bubble.getBoundingClientRect();
+    const measuredBottom = bubbleRect.height > 0
+      ? bubbleRect.bottom - sectionRect.top
+      : bubble.offsetTop + bubble.offsetHeight;
+    bubbleBottomY = Math.max(140, measuredBottom);
+    const hintHeight = hintElement ? hintElement.offsetHeight : 18;
+    const bottomReserve = Math.max(54, hintHeight + 40);
+    // Keep crown top cleanly separated below the bubble aura while ground rings sit cleanly above the hint.
+    treeTop = Math.max(bubbleBottomY - 12, height * .22);
+    treeHeight = Math.max(260, height - bottomReserve - treeTop);
+    treeWidthRatio = Math.min(.8, .64 + Math.max(0, 1.3 - width / height) * .2);
   }
 
-  function resize() {
+  function resize(force = false) {
     const bounds = section.getBoundingClientRect();
-    width = Math.max(1, bounds.width);
-    height = Math.max(1, bounds.height);
+    const nextWidth = Math.max(1, bounds.width);
+    const nextHeight = Math.max(1, bounds.height);
+    // Ignore minor vertical-only mobile browser bar height shifts to avoid jarring re-layouts on scroll.
+    if (!force && width > 0 && Math.abs(nextWidth - width) < 2 && Math.abs(nextHeight - height) < 88) {
+      return;
+    }
+    width = nextWidth;
+    height = nextHeight;
     layoutTree();
     ratio = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(width * ratio);
@@ -123,6 +144,11 @@
       samplePoster();
       draw(performance.now());
     }
+  }
+
+  function scheduleResize() {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => resize(false), 150);
   }
 
   function targetPoint(index) {
@@ -323,6 +349,47 @@
       alpha: particle.belongsToTree ? .7 : 0, tree: form, gold: 1 };
   }
 
+  function drawTether(selected, now) {
+    if (!treeInteractive || !selected) return;
+    const sectionRect = section.getBoundingClientRect();
+    const bubbleRect = bubble.getBoundingClientRect();
+    const anchorX = width * .5;
+    const anchorY = bubbleRect.height > 0
+      ? bubbleRect.bottom - sectionRect.top - 22
+      : bubbleBottomY - 22;
+    const startX = selected.x;
+    const startY = selected.y;
+    const midX = startX + (anchorX - startX) * .35;
+    const midY = Math.min(startY, anchorY) + (startY - anchorY) * .45 - 18;
+    const isPinned = pinnedNode >= 0 && currentThoughtIndex() === pinnedNode;
+
+    context.save();
+    const grad = context.createLinearGradient(startX, startY, anchorX, anchorY);
+    grad.addColorStop(0, isPinned ? 'rgba(255, 240, 200, .62)' : 'rgba(243, 205, 130, .42)');
+    grad.addColorStop(.55, isPinned ? 'rgba(224, 173, 104, .28)' : 'rgba(210, 158, 86, .18)');
+    grad.addColorStop(1, 'rgba(224, 173, 104, 0)');
+    context.strokeStyle = grad;
+    context.lineWidth = isPinned ? 1.25 : .95;
+    context.beginPath();
+    context.moveTo(startX, startY);
+    context.quadraticCurveTo(midX, midY, anchorX, anchorY);
+    context.stroke();
+
+    if (!reducedMotion.matches) {
+      const t = (now * .00048) % 1;
+      const omt = 1 - t;
+      const px = omt * omt * startX + 2 * omt * t * midX + t * t * anchorX;
+      const py = omt * omt * startY + 2 * omt * t * midY + t * t * anchorY;
+      const pulseAlpha = Math.sin(t * Math.PI) * (isPinned ? .85 : .6);
+      context.globalAlpha = pulseAlpha;
+      context.fillStyle = '#fff2d0';
+      context.beginPath();
+      context.arc(px, py, isPinned ? 2.1 : 1.6, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
   function draw(now) {
     if (!context || !ready || !width || !height) return;
     context.clearRect(0, 0, width, height);
@@ -363,6 +430,7 @@
       }
     });
     context.restore();
+    drawTether(selected, now);
   }
 
   function frame(now) {
@@ -389,11 +457,17 @@
   function refreshThought() {
     const index = treeInteractive ? currentThoughtIndex() : -1;
     const visible = index >= 0;
+    const showingPinned = visible && pinnedNode >= 0 && index === pinnedNode;
     if (visible) {
       bubbleText.textContent = thoughts[index];
       bubbleText.lang = /^[A-Za-z]/.test(thoughts[index]) ? 'en' : 'zh-CN';
     }
+    if (copyButton) {
+      window.clearTimeout(copyTimer);
+      copyButton.textContent = '复制';
+    }
     bubble.classList.toggle('is-visible', visible);
+    bubble.classList.toggle('is-pinned', showingPinned);
     bubble.setAttribute('aria-hidden', String(!visible));
     thoughtNodes.forEach((node, nodeIndex) => {
       node.button.classList.toggle('is-active', nodeIndex === index);
@@ -402,6 +476,40 @@
       node.button.setAttribute('aria-expanded', String(visible && nodeIndex === index));
     });
     if (reducedMotion.matches) draw(performance.now());
+  }
+
+  function stepThought(delta) {
+    if (!treeInteractive || !thoughts.length) return;
+    const base = currentThoughtIndex();
+    const next = base < 0
+      ? (delta > 0 ? 0 : thoughts.length - 1)
+      : (base + delta + thoughts.length) % thoughts.length;
+    pinnedNode = next;
+    hoveredNode = focusedNode = -1;
+    refreshThought();
+  }
+
+  function copyCurrentThought() {
+    const index = currentThoughtIndex();
+    if (index < 0 || !copyButton) return;
+    const text = thoughts[index];
+    const markCopied = () => {
+      copyButton.textContent = '已复制';
+      window.clearTimeout(copyTimer);
+      copyTimer = window.setTimeout(() => { copyButton.textContent = '复制'; }, 1600);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(markCopied).catch(() => {});
+    } else {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try { document.execCommand('copy'); markCopied(); } catch {}
+      area.remove();
+    }
   }
 
   function dismissThought() {
@@ -447,11 +555,32 @@
       thoughtNodes.push({ button, x: 0, y: 0 });
       nodeLayer.appendChild(button);
     });
+    copyButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      copyCurrentThought();
+    });
+    closeButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      dismissThought();
+    });
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') dismissThought();
+      if (!treeInteractive || !isInView) return;
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target.isContentEditable) return;
+      const insideTree = event.target instanceof Element && Boolean(event.target.closest('#thoughtTree'));
+      const rect = section.getBoundingClientRect();
+      const dominatesView = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0) > window.innerHeight * .45;
+      if (!insideTree && !dominatesView) return;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        stepThought(-1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        stepThought(1);
+      }
     });
     section.addEventListener('click', (event) => {
-      if (!event.target.closest('.thought-node')) dismissThought();
+      if (!event.target.closest('.thought-node, #thoughtBubble')) dismissThought();
     });
     // Close the thought when leaving this chapter.
     window.addEventListener('scroll', () => {
@@ -561,7 +690,7 @@
     window.addEventListener('resize', showFallbackTree, { passive: true });
     return;
   }
-  resize();
+  resize(true);
   try {
     samplePoster();
     ready = true;
@@ -585,7 +714,7 @@
     }
   }, { threshold: .28 });
   observer.observe(section);
-  window.addEventListener('resize', resize, { passive: true });
+  window.addEventListener('resize', scheduleResize, { passive: true });
 
   reducedMotion.addEventListener?.('change', () => {
     if (reducedMotion.matches) {
