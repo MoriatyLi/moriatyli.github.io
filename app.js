@@ -2320,11 +2320,16 @@
             return;
           }
 
-          const delta =
+          // 纵向滚轮交还给页面正常上下滚动，仅在明确的横向滚动或 Shift+滚轮 时旋转书柜。
+          const isHorizontalIntent =
             Math.abs(event.deltaX) >
-            Math.abs(event.deltaY)
-              ? event.deltaX
-              : event.deltaY;
+            Math.abs(event.deltaY) * 1.2;
+
+          const delta = isHorizontalIntent
+            ? event.deltaX
+            : event.shiftKey
+              ? (event.deltaX || event.deltaY)
+              : 0;
 
           if (!delta) {
             return;
