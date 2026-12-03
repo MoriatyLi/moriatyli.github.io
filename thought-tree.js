@@ -9,11 +9,17 @@
 
   const bubble = document.getElementById('thoughtBubble');
   const bubbleText = document.getElementById('thoughtBubbleText');
+  const bubbleIndex = document.getElementById('thoughtBubbleIndex');
+  const prevButton = document.getElementById('thoughtPrev');
+  const nextButton = document.getElementById('thoughtNext');
   const copyButton = document.getElementById('thoughtCopy');
   const closeButton = document.getElementById('thoughtClose');
   const replayButton = document.getElementById('thoughtReplay');
+  const progressText = document.getElementById('thoughtProgress');
+  const startBrowseButton = document.getElementById('thoughtStartBrowse');
   const hintElement = section.querySelector('.thought-tree__hint');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const finePointer = window.matchMedia('(pointer: fine)');
   // Precomputed samples work over file:// as well as HTTP, without a tainted Canvas.
   const POSTER_SCRIPT_SRC = 'assets/moriaty-observer-particles.js';
   let posterData = window.MORIATY_POSTER || null;
@@ -33,6 +39,16 @@
     [.25, .40, .19, .14], [.36, .30, .19, .16], [.49, .25, .20, .16],
     [.62, .29, .20, .17], [.76, .39, .19, .15], [.40, .43, .22, .13],
     [.60, .43, .23, .14]
+  ];
+  // Primary and secondary golden boughs emerging from upper trunk into the crown volumes.
+  const treeBranches = [
+    { x0: .50, y0: .53, cx: .39, cy: .46, x1: .24, y1: .40, w0: .022, w1: .004 },
+    { x0: .50, y0: .49, cx: .41, cy: .39, x1: .33, y1: .29, w0: .020, w1: .004 },
+    { x0: .50, y0: .47, cx: .49, cy: .35, x1: .48, y1: .23, w0: .018, w1: .004 },
+    { x0: .50, y0: .49, cx: .59, cy: .39, x1: .66, y1: .29, w0: .020, w1: .004 },
+    { x0: .50, y0: .53, cx: .62, cy: .46, x1: .76, y1: .39, w0: .022, w1: .004 },
+    { x0: .44, y0: .44, cx: .39, cy: .37, x1: .42, y1: .27, w0: .011, w1: .003 },
+    { x0: .56, y0: .44, cx: .61, cy: .38, x1: .58, y1: .27, w0: .011, w1: .003 }
   ];
   const particleSprites = particleColors.map(makeParticleSprite);
   const thoughts = [
@@ -66,9 +82,14 @@
 ];
   const nodeLayer = document.getElementById('thoughtNodes');
   const thoughtNodes = [];
+  const visitedNodes = new Set();
   let hoveredNode = -1;
   let focusedNode = -1;
   let pinnedNode = -1;
+  let pointerX = -9999;
+  let pointerY = -9999;
+  let pointerActive = false;
+  let visitTimer = 0;
 
   let width = 0;
   let height = 0;
@@ -185,8 +206,8 @@
       : bubble.offsetTop + bubble.offsetHeight;
     bubbleBottomY = Math.max(140, measuredBottom);
     const hintHeight = hintElement ? hintElement.offsetHeight : 18;
-    const bottomReserve = Math.max(54, hintHeight + 40);
-    treeTop = Math.max(bubbleBottomY - 12, height * .22);
+    const bottomReserve = Math.max(58, hintHeight + 42);
+    treeTop = Math.max(bubbleBottomY + 8, height * .24);
     treeHeight = Math.max(260, height - bottomReserve - treeTop);
     treeWidthRatio = Math.min(.8, .64 + Math.max(0, 1.3 - width / height) * .2);
     sphereCx = width * .5;
@@ -222,10 +243,12 @@
 
   function targetPoint() {
     const targetKind = random();
-    const part = targetKind < .77 ? 'crown' : targetKind < .97 ? 'trunk' : 'ground';
+    let part;
     let x;
     let y;
-    if (targetKind < .77) {
+    let branchT = 0;
+    if (targetKind < .64) {
+      part = 'crown';
       // Overlapping volumes give the crown a rounded, irregular contour and a dense core.
       const [cx, cy, rx, ry] = crownLobes[Math.floor(random() * crownLobes.length)];
       const angle = random() * Math.PI * 2;
@@ -234,14 +257,32 @@
       x = cx + Math.cos(angle) * radius * rx;
       y = cy + Math.sin(angle) * radius * ry;
       y += Math.sin(x * 27 + cy * 16) * .012;
-    } else if (targetKind < .97) {
-      // A broad shoulder gathers into a tapered particle trunk, with no stroke geometry.
-      y = .40 + random() * .56;
-      const progress = (y - .40) / .56;
-      const widthAtY = .022 + .14 * Math.pow(1 - progress, 2.3) + .028 * Math.pow(progress, 10);
-      const center = .5 + Math.sin(progress * 5.4) * .017;
+    } else if (targetKind < .79) {
+      part = 'branch';
+      const b = treeBranches[Math.floor(random() * treeBranches.length)];
+      branchT = Math.pow(random(), .82);
+      const omt = 1 - branchT;
+      const bx = omt * omt * b.x0 + 2 * omt * branchT * b.cx + branchT * branchT * b.x1;
+      const by = omt * omt * b.y0 + 2 * omt * branchT * b.cy + branchT * branchT * b.y1;
+      // Tangent perpendicular thickness tapers naturally from bough base to tip.
+      const tx = 2 * omt * (b.cx - b.x0) + 2 * branchT * (b.x1 - b.cx);
+      const ty = 2 * omt * (b.cy - b.y0) + 2 * branchT * (b.y1 - b.cy);
+      const len = Math.hypot(tx, ty) || 1;
+      const spread = (b.w0 + (b.w1 - b.w0) * branchT) * (random() + random() - 1);
+      x = bx + (-ty / len) * spread;
+      y = by + (tx / len) * spread;
+    } else if (targetKind < .96) {
+      part = 'trunk';
+      // Tapered trunk with an organic flared root base anchoring into the ground rings.
+      y = .43 + random() * .53;
+      const progress = (y - .43) / .53;
+      const shoulder = .095 * Math.pow(1 - progress, 2.5);
+      const rootFlare = .062 * Math.pow(progress, 5.5);
+      const widthAtY = .021 + shoulder + rootFlare;
+      const center = .5 + Math.sin(progress * 5.0) * .015;
       x = center + (random() + random() - 1) * widthAtY;
     } else {
+      part = 'ground';
       const angle = random() * Math.PI * 2;
       const radius = .08 + random() * .44;
       x = .5 + Math.cos(angle) * radius;
@@ -253,6 +294,7 @@
       u: x,
       v: y,
       part,
+      branchT,
       seed: random() * Math.PI * 2
     };
   }
@@ -274,21 +316,27 @@
       const gatherX = sphereCx + Math.cos(gatherAngle) * gatherRadius;
       const gatherY = sphereCy + Math.sin(gatherAngle) * gatherRadius;
       const depth = random();
-      const highlight = random() > .95;
-      const colorIndex = highlight ? 4 : Math.min(3, Math.floor(depth * 4));
+      const highlight = target.part === 'branch' ? random() > .88 : random() > .95;
+      const colorIndex = highlight
+        ? 4
+        : target.part === 'branch'
+          ? Math.min(3, 1 + Math.floor(depth * 3))
+          : Math.min(3, Math.floor(depth * 4));
       const centerDistance = Math.hypot(source.u - .5, source.v - .62);
       const observerCore = Math.abs(source.u - .5) < .08 && source.v > .49 && source.v < .83;
       // Outer geometry peels into the vortex first; the observer silhouette lingers briefly before dissolving.
       const morphDelay = observerCore
         ? .22 + random() * .16
         : clamp((.52 - centerDistance) * .36 + random() * .16, 0, .24);
-      // Staggered organic growth: ground rings settle first, trunk rises second, crown blooms outward last.
+      // Staggered organic growth: ground settles first, trunk rises, boughs reach out, crown blooms last.
       const crownDist = Math.hypot(target.u - .5, target.v - .36);
       const growStart = target.part === 'ground'
         ? .65 + random() * .05
         : target.part === 'trunk'
-          ? .68 + (1 - clamp((target.v - .40) / .56)) * .08
-          : .72 + clamp(crownDist * .26, 0, .12) + random() * .03;
+          ? .68 + (1 - clamp((target.v - .43) / .53)) * .07
+          : target.part === 'branch'
+            ? .70 + target.branchT * .09
+            : .73 + clamp(crownDist * .26, 0, .12) + random() * .03;
       // Quadratic arc control point gives each rising ember a gentle curved trajectory instead of linear sliding.
       const arcSign = (target.x >= sphereCx ? 1 : -1) * (.5 + random() * .7);
       const arcSpread = Math.min(width * .09, 95);
@@ -585,6 +633,9 @@
     const hasHoverOrFocus = hoveredNode >= 0 || focusedNode >= 0;
     const nearRadius = Math.min(46, width * .055);
     const nearRadiusSq = nearRadius * nearRadius;
+    const usePointerField = idle && treeInteractive && pointerActive && finePointer.matches;
+    const fieldRadius = 74;
+    const fieldRadiusSq = fieldRadius * fieldRadius;
     const visibleParticles = settled ? treeParticles : particles;
     const count = visibleParticles.length;
 
@@ -619,11 +670,26 @@
         nearActive = dx * dx + dy * dy < nearRadiusSq;
       }
 
+      let pointerBoost = 0;
+      if (usePointerField && !particle.thoughtNode) {
+        const pdx = px - pointerX;
+        const pdy = py - pointerY;
+        const distSq = pdx * pdx + pdy * pdy;
+        if (distSq > 1 && distSq < fieldRadiusSq) {
+          const dist = Math.sqrt(distSq);
+          const falloff = 1 - dist / fieldRadius;
+          const push = falloff * falloff * 5.2;
+          px += (pdx / dist) * push;
+          py += (pdy / dist) * push;
+          pointerBoost = falloff * .18;
+        }
+      }
+
       const drift = idle && !particle.thoughtNode ? Math.sin(now * .00075 + particle.seed) * 1.25 : 0;
       const hoverBoost = hasHoverOrFocus && nearActive ? .3 : 0;
       const clickBoost = pinnedNode >= 0 && nearActive ? .18 : 0;
       const breathing = idle ? 1 + Math.sin(now * .001 + particle.seed) * .07 : 1;
-      const alpha = baseAlpha * (1 + hoverBoost + clickBoost) * breathing;
+      const alpha = baseAlpha * (1 + hoverBoost + clickBoost + pointerBoost) * breathing;
       if (alpha <= .001) continue;
 
       const radius = (particle.radius + (particle.treeRadius - particle.radius) * Math.max(treeAmt, goldAmt)) * (nearActive ? 1.18 : 1);
@@ -724,18 +790,42 @@
     return hoveredNode >= 0 ? hoveredNode : focusedNode >= 0 ? focusedNode : pinnedNode;
   }
 
+  function markVisited(index) {
+    if (index < 0 || visitedNodes.has(index)) return;
+    visitedNodes.add(index);
+    const node = thoughtNodes[index];
+    if (node) node.button.classList.add('is-visited');
+    if (progressText) {
+      progressText.textContent = `已阅 ${visitedNodes.size} / ${thoughts.length}`;
+    }
+  }
+
   function refreshThought() {
     const index = treeInteractive ? currentThoughtIndex() : -1;
     const visible = index >= 0;
     const showingPinned = visible && pinnedNode >= 0 && index === pinnedNode;
+    window.clearTimeout(visitTimer);
     if (visible) {
       bubbleText.textContent = thoughts[index];
       bubbleText.lang = /^[A-Za-z]/.test(thoughts[index]) ? 'en' : 'zh-CN';
+      if (bubbleIndex) {
+        const num = String(index + 1).padStart(2, '0');
+        const total = String(thoughts.length).padStart(2, '0');
+        bubbleIndex.textContent = `NO. ${num} / ${total}`;
+      }
+      if (showingPinned || focusedNode === index) {
+        markVisited(index);
+      } else {
+        visitTimer = window.setTimeout(() => {
+          if (currentThoughtIndex() === index) markVisited(index);
+        }, 360);
+      }
     }
     if (copyButton) {
       window.clearTimeout(copyTimer);
       copyButton.textContent = '复制';
     }
+    section.classList.toggle('thought-tree--has-active', visible);
     bubble.classList.toggle('is-visible', visible);
     bubble.classList.toggle('is-pinned', showingPinned);
     bubble.setAttribute('aria-hidden', String(!visible));
@@ -788,6 +878,8 @@
   }
 
   function createThoughtNodes() {
+    if (progressText) progressText.textContent = `${thoughts.length} PROPOSITIONS`;
+    nodeLayer.setAttribute('aria-label', `树冠上的 ${thoughts.length} 个思想光点`);
     thoughts.forEach((thought, index) => {
       const button = document.createElement('button');
       button.className = 'thought-node';
@@ -825,6 +917,14 @@
       thoughtNodes.push({ button, x: 0, y: 0 });
       nodeLayer.appendChild(button);
     });
+    prevButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      stepThought(-1);
+    });
+    nextButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      stepThought(1);
+    });
     copyButton?.addEventListener('click', (event) => {
       event.stopPropagation();
       copyCurrentThought();
@@ -832,6 +932,10 @@
     closeButton?.addEventListener('click', (event) => {
       event.stopPropagation();
       dismissThought();
+    });
+    startBrowseButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      stepThought(1);
     });
     replayButton?.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -853,8 +957,45 @@
         stepThought(1);
       }
     });
+    // Forgiving nearest-node selection when tapping inside the canopy (especially helpful on mobile),
+    // while tapping clear background dismisses the active thought.
     section.addEventListener('click', (event) => {
-      if (!event.target.closest('.thought-node, #thoughtBubble, .thought-tree__tools')) dismissThought();
+      if (event.target.closest('.thought-node, #thoughtBubble, .thought-tree__tools, .thought-tree__brand, .thought-tree__idle')) {
+        return;
+      }
+      if (treeInteractive && thoughtNodes.length) {
+        const rect = section.getBoundingClientRect();
+        const clickX = event.clientX - rect.left;
+        const clickY = event.clientY - rect.top;
+        let nearestIndex = -1;
+        let nearestDistSq = 48 * 48;
+        for (let i = 0; i < thoughtNodes.length; i++) {
+          const dx = thoughtNodes[i].x - clickX;
+          const dy = thoughtNodes[i].y - clickY;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < nearestDistSq) {
+            nearestDistSq = d2;
+            nearestIndex = i;
+          }
+        }
+        if (nearestIndex >= 0) {
+          pinnedNode = pinnedNode === nearestIndex ? -1 : nearestIndex;
+          hoveredNode = focusedNode = -1;
+          refreshThought();
+          return;
+        }
+      }
+      dismissThought();
+    });
+    section.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch' || !treeInteractive || reducedMotion.matches) return;
+      const rect = section.getBoundingClientRect();
+      pointerX = event.clientX - rect.left;
+      pointerY = event.clientY - rect.top;
+      pointerActive = true;
+    }, { passive: true });
+    section.addEventListener('pointerleave', () => {
+      pointerActive = false;
     });
     // Close the thought when leaving this chapter.
     window.addEventListener('scroll', () => {

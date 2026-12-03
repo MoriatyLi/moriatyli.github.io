@@ -313,20 +313,78 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .thought-tree--fallback .thought-tree__fallback { display: block; }
 .thought-tree__veil { position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg,#0002 0%,transparent 23%,transparent 78%,#0005 100%); opacity: 0; transition: opacity 1000ms ease; pointer-events: none; }
 .thought-tree--ready .thought-tree__veil { opacity: 1; }
+.thought-tree__idle {
+  position: absolute;
+  z-index: 3;
+  top: clamp(72px, 10vh, 118px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  width: min(460px, calc(100% - 40px));
+  transform: translate(-50%, 6px);
+  opacity: 0;
+  pointer-events: none;
+  text-align: center;
+  transition: opacity 420ms ease, transform 420ms cubic-bezier(.22, 1, .36, 1);
+}
+.thought-tree--ready:not(.thought-tree--has-active) .thought-tree__idle {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.thought-tree__idle-eyebrow {
+  margin: 0;
+  color: #a88d61;
+  font: 400 9px/1.5 Georgia, "Times New Roman", serif;
+  letter-spacing: .24em;
+}
+.thought-tree__idle-rule {
+  display: block;
+  width: 30px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #c79f6285, transparent);
+}
+.thought-tree__idle-lead {
+  margin: 0;
+  color: #d6c5aa;
+  font: 400 clamp(14px, 1.15vw, 16px)/1.7 "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+  letter-spacing: .12em;
+  text-shadow: 0 2px 10px #000c;
+}
+.thought-tree__idle-start {
+  margin-top: 2px;
+  padding: 5px 14px;
+  border: 1px solid #a58a5845;
+  border-radius: 999px;
+  background: #120c06a8;
+  color: #ccb081;
+  font: 400 10.5px/1.4 "Microsoft YaHei", sans-serif;
+  letter-spacing: .14em;
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease, background 180ms ease;
+}
+.thought-tree__idle-start:hover,
+.thought-tree__idle-start:focus-visible {
+  border-color: #e4be78;
+  background: #23170be6;
+  color: #fff2d6;
+}
 .thought-tree__bubble {
   position: absolute;
   z-index: 4;
-  top: clamp(54px, 7vh, 88px);
+  top: clamp(50px, 6.4vh, 84px);
   left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  width: min(640px, calc(100% - 24px));
-  min-height: clamp(166px, 19vh, 206px);
+  gap: 9px;
+  width: min(650px, calc(100% - 24px));
+  min-height: clamp(168px, 19vh, 208px);
   box-sizing: border-box;
-  padding: 36px clamp(68px, 13%, 116px);
+  padding: 34px clamp(64px, 12%, 110px);
   border: 0;
   background: transparent;
   color: #fff0d8;
@@ -350,6 +408,36 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .thought-tree__bubble.is-visible { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); }
 .thought-tree__bubble.is-visible.is-pinned { pointer-events: auto; }
 .thought-tree__bubble.is-visible::before { animation-play-state: running; }
+.thought-tree__bubble-meta {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.thought-tree__bubble-index {
+  color: #cfb07a;
+  font: 400 10px/1.2 Georgia, "Times New Roman", serif;
+  letter-spacing: .2em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 6px #000e;
+}
+.thought-tree__bubble-badge {
+  padding: 1px 7px;
+  border: 1px solid #e4bc7566;
+  border-radius: 999px;
+  background: #22160acc;
+  color: #f4d69c;
+  font: 400 9px/1.4 "Microsoft YaHei", sans-serif;
+  letter-spacing: .12em;
+  opacity: 0;
+  transform: scale(.92);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.thought-tree__bubble.is-pinned .thought-tree__bubble-badge {
+  opacity: 1;
+  transform: scale(1);
+}
 .thought-tree__bubble p {
   position: relative;
   z-index: 1;
@@ -368,8 +456,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   position: relative;
   z-index: 2;
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   opacity: 0;
   visibility: hidden;
   transform: translateY(4px);
@@ -392,10 +482,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-radius: 999px;
   background: #140e07cc;
   color: #dfc391;
-  font: 400 11px/1.4 "Microsoft YaHei", sans-serif;
-  letter-spacing: .12em;
+  font: 400 10.5px/1.4 "Microsoft YaHei", sans-serif;
+  letter-spacing: .1em;
   cursor: pointer;
   transition: border-color 180ms ease, color 180ms ease, background 180ms ease;
+}
+.thought-tree__bubble-btn--close {
+  padding-inline: 8px;
+  font-size: 13px;
+  line-height: 1;
 }
 .thought-tree__bubble-btn:hover,
 .thought-tree__bubble-btn:focus-visible {
@@ -415,7 +510,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, #120d07b8 0, #140e0866 26%, transparent 62%);
+  background: transparent;
   transform: translate(-50%, -50%) scale(.72);
   opacity: 0;
   cursor: pointer;
@@ -433,14 +528,25 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   box-shadow: 0 0 8px #d9aa4742;
   animation: thought-beacon 3.8s ease-in-out infinite;
   animation-delay: var(--pulse-delay, 0s);
-  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease;
 }
 .thought-node::after {
   width: 7px;
   height: 7px;
-  background: #fff1ca;
+  background: #fff3cf;
   box-shadow: 0 0 5px #fff0c7, 0 0 12px #e4ad57, 0 0 21px #d898428c;
-  transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+  transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+}
+/* Explored (visited) state: softly mellowed antique amber so unread stars still stand out */
+.thought-node.is-visited:not(.is-active):not(.is-pinned)::before {
+  border-color: #b484476e;
+  box-shadow: 0 0 5px #b4844729;
+  animation-duration: 6.2s;
+}
+.thought-node.is-visited:not(.is-active):not(.is-pinned)::after {
+  background: #dfba7c;
+  box-shadow: 0 0 4px #e5bd78a6, 0 0 10px #c4883c66;
+  opacity: .78;
 }
 /* Preview (hover / keyboard focus) state */
 .thought-node.is-active::before {
@@ -495,9 +601,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 @media (max-width: 700px) {
   .thought-tree { min-height: max(840px, 100svh); min-height: max(840px, 100dvh); }
-  .thought-tree__bubble { top: 68px; width: min(560px, calc(100% - 16px)); min-height: 174px; padding: 34px 44px; }
+  .thought-tree__idle { top: 96px; gap: 9px; }
+  .thought-tree__idle-lead { font-size: 13.5px; letter-spacing: .08em; }
+  .thought-tree__bubble { top: 68px; width: min(560px, calc(100% - 16px)); min-height: 174px; padding: 30px 38px; }
   .thought-tree__bubble::before { inset: -10px -12px; }
   .thought-tree__bubble p { max-width: 19em; font-size: 14.5px; line-height: 1.68; }
+  .thought-tree__bubble-actions { gap: 6px; }
+  .thought-tree__bubble-btn { padding: 2px 8px; font-size: 10px; }
   .thought-tree__hint { bottom: 16px; font-size: 10.5px; letter-spacing: .08em; }
 }
 
@@ -521,26 +631,31 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   align-items: center;
   gap: 18px;
 }
-.thought-tree__replay {
+.thought-tree__replay,
+.thought-tree__top-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
+  gap: 5px;
+  min-height: 34px;
   padding: 6px 12px;
   border: 1px solid #a58a5840;
   border-radius: 999px;
   background: #0d0905b8;
   color: #b89f74;
   font: 400 10px/1 Inter, "Microsoft YaHei", sans-serif;
-  letter-spacing: .15em;
+  letter-spacing: .14em;
+  text-decoration: none;
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
   transition: opacity 600ms ease, color 180ms ease, border-color 180ms ease, background 180ms ease;
 }
-.thought-tree--ready .thought-tree__replay { opacity: 1; pointer-events: auto; }
+.thought-tree--ready .thought-tree__replay,
+.thought-tree--ready .thought-tree__top-link { opacity: 1; pointer-events: auto; }
 .thought-tree__replay:hover,
-.thought-tree__replay:focus-visible {
+.thought-tree__replay:focus-visible,
+.thought-tree__top-link:hover,
+.thought-tree__top-link:focus-visible {
   border-color: #dfba74;
   background: #1d140be6;
   color: #f4e2be;
@@ -550,8 +665,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 @media (max-width: 700px) {
   .thought-tree__brand { top: 20px; }
-  .thought-tree__tools { top: 18px; gap: 12px; }
-  .thought-tree__replay { padding: 5px 10px; font-size: 9.5px; letter-spacing: .08em; }
+  .thought-tree__tools { top: 18px; gap: 8px; }
+  .thought-tree__replay,
+  .thought-tree__top-link { padding: 5px 9px; font-size: 9.5px; letter-spacing: .06em; }
 }
 
 /* Personal homepage: a full-bleed illustrated world in the archive's black and brass. */
