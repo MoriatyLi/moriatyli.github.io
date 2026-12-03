@@ -20,7 +20,7 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const finePointer = window.matchMedia('(pointer: fine)');
   // Precomputed samples work over file:// as well as HTTP, without a tainted Canvas.
-  const POSTER_SCRIPT_SRC = 'assets/moriaty-observer-particles.js';
+  const POSTER_SCRIPT_SRC = 'assets/moriaty-observer-particles.js?v=20261203-moriaty';
   let posterData = window.MORIATY_POSTER || null;
   let posterLoading = null;
 
@@ -66,15 +66,15 @@
     "工具可以扩展认知，却不能替人承担目的与责任。",
     "世界不是一个静止的答案，而是一场持续发生的拟合。",
     "真正延续下来的，不是不变之物，而是能够在变化中保存自身连续性的东西。",
-    "正义是一种张力",
-    "人具有一定特点",
-    "知行合一是欲望与能力的正义",
-    "拉拢一批，中立一批，打倒一批",
-    "阐释赋予现实意义，也赋予现实混乱",
-    "真实提供选择，选择创造信任",
-    "金钱并非万能，但至少能维持你已经拥有的一切",
-    "可见即可解决",
-    "智能=平庸的大脑+优秀的组织架构",
+    "正义是一种张力。",
+    "人具有一定特点。",
+    "知行合一是欲望与能力的正义。",
+    "拉拢一批，中立一批，打倒一批。",
+    "阐释赋予现实意义，也赋予现实混乱。",
+    "真实提供选择，选择创造信任。",
+    "金钱并非万能，但至少能维持你已经拥有的一切。",
+    "可见即可解决。",
+    "智能=平庸的大脑+优秀的组织架构。",
     "在我不断追寻抵达终极之前，永恒就是我最大的敌人。",
     "如果人生的意义大于一场游戏，那么人生便索然无味。",
     "短期看似单纯利他的行为其实才是长期视角下真正利己的行为。"
