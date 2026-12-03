@@ -417,36 +417,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .thought-tree__bubble.is-visible { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); }
 .thought-tree__bubble.is-visible.is-pinned { pointer-events: auto; }
 .thought-tree__bubble.is-visible::before { animation-play-state: running; }
-.thought-tree__bubble-meta {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.thought-tree__bubble-index {
-  color: #cfb07a;
-  font: 400 10px/1.2 Georgia, "Times New Roman", serif;
-  letter-spacing: .2em;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 6px #000e;
-}
-.thought-tree__bubble-badge {
-  padding: 1px 7px;
-  border: 1px solid #e4bc7566;
-  border-radius: 999px;
-  background: #22160acc;
-  color: #f4d69c;
-  font: 400 9px/1.4 "Microsoft YaHei", sans-serif;
-  letter-spacing: .12em;
-  opacity: 0;
-  transform: scale(.92);
-  transition: opacity 180ms ease, transform 180ms ease;
-}
-.thought-tree__bubble.is-pinned .thought-tree__bubble-badge {
-  opacity: 1;
-  transform: scale(1);
-}
 .thought-tree__bubble p {
   position: relative;
   z-index: 1;
@@ -1050,16 +1020,12 @@ body.reader-open { overflow: hidden; }
     </svg>
     <div class="thought-tree__veil" aria-hidden="true"></div>
     <div class="thought-tree__idle" id="thoughtIdle" aria-hidden="true">
-      <p class="thought-tree__idle-eyebrow">THE MINDMAP · <span id="thoughtProgress">27 PROPOSITIONS</span></p>
+      <p class="thought-tree__idle-eyebrow">THE MINDMAP</p>
       <span class="thought-tree__idle-rule" aria-hidden="true"></span>
       <p class="thought-tree__idle-lead">星尘成树，每一颗光点皆为一则思考。</p>
       <button class="thought-tree__idle-start" id="thoughtStartBrowse" type="button">按序漫游 <span aria-hidden="true">→</span></button>
     </div>
     <div class="thought-tree__bubble" id="thoughtBubble" aria-hidden="true" role="status" aria-live="polite" aria-atomic="true">
-      <div class="thought-tree__bubble-meta">
-        <span class="thought-tree__bubble-index" id="thoughtBubbleIndex">NO. 01 / 27</span>
-        <span class="thought-tree__bubble-badge" id="thoughtBubbleBadge">已固定</span>
-      </div>
       <p id="thoughtBubbleText"></p>
       <div class="thought-tree__bubble-actions">
         <button class="thought-tree__bubble-btn" id="thoughtPrev" type="button" aria-label="上一条思想">‹ 上一条</button>
@@ -1155,7 +1121,7 @@ body.reader-open { overflow: hidden; }
   <script src="article-markdown.js?v=20261004-1"></script>
   <script src="reader.js?v=20261004-1"></script>
   <script src="app.js?v=20261203-2"></script>
-  <script src="thought-tree.js?v=20261203-4"></script>
+  <script src="thought-tree.js?v=20261203-5"></script>
   <script src="photo-gallery.js?v=20261122-dove"></script>
 </body>
 </html>

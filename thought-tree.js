@@ -9,13 +9,11 @@
 
   const bubble = document.getElementById('thoughtBubble');
   const bubbleText = document.getElementById('thoughtBubbleText');
-  const bubbleIndex = document.getElementById('thoughtBubbleIndex');
   const prevButton = document.getElementById('thoughtPrev');
   const nextButton = document.getElementById('thoughtNext');
   const copyButton = document.getElementById('thoughtCopy');
   const closeButton = document.getElementById('thoughtClose');
   const replayButton = document.getElementById('thoughtReplay');
-  const progressText = document.getElementById('thoughtProgress');
   const startBrowseButton = document.getElementById('thoughtStartBrowse');
   const hintElement = section.querySelector('.thought-tree__hint');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -795,9 +793,6 @@
     visitedNodes.add(index);
     const node = thoughtNodes[index];
     if (node) node.button.classList.add('is-visited');
-    if (progressText) {
-      progressText.textContent = `已阅 ${visitedNodes.size} / ${thoughts.length}`;
-    }
   }
 
   function refreshThought() {
@@ -808,11 +803,6 @@
     if (visible) {
       bubbleText.textContent = thoughts[index];
       bubbleText.lang = /^[A-Za-z]/.test(thoughts[index]) ? 'en' : 'zh-CN';
-      if (bubbleIndex) {
-        const num = String(index + 1).padStart(2, '0');
-        const total = String(thoughts.length).padStart(2, '0');
-        bubbleIndex.textContent = `NO. ${num} / ${total}`;
-      }
       if (showingPinned || focusedNode === index) {
         markVisited(index);
       } else {
@@ -878,7 +868,6 @@
   }
 
   function createThoughtNodes() {
-    if (progressText) progressText.textContent = `${thoughts.length} PROPOSITIONS`;
     nodeLayer.setAttribute('aria-label', `树冠上的 ${thoughts.length} 个思想光点`);
     thoughts.forEach((thought, index) => {
       const button = document.createElement('button');

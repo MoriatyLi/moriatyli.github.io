@@ -408,36 +408,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .thought-tree__bubble.is-visible { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); }
 .thought-tree__bubble.is-visible.is-pinned { pointer-events: auto; }
 .thought-tree__bubble.is-visible::before { animation-play-state: running; }
-.thought-tree__bubble-meta {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.thought-tree__bubble-index {
-  color: #cfb07a;
-  font: 400 10px/1.2 Georgia, "Times New Roman", serif;
-  letter-spacing: .2em;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 6px #000e;
-}
-.thought-tree__bubble-badge {
-  padding: 1px 7px;
-  border: 1px solid #e4bc7566;
-  border-radius: 999px;
-  background: #22160acc;
-  color: #f4d69c;
-  font: 400 9px/1.4 "Microsoft YaHei", sans-serif;
-  letter-spacing: .12em;
-  opacity: 0;
-  transform: scale(.92);
-  transition: opacity 180ms ease, transform 180ms ease;
-}
-.thought-tree__bubble.is-pinned .thought-tree__bubble-badge {
-  opacity: 1;
-  transform: scale(1);
-}
 .thought-tree__bubble p {
   position: relative;
   z-index: 1;
