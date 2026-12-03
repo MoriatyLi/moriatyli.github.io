@@ -11,12 +11,21 @@
   const bubbleText = document.getElementById('thoughtBubbleText');
   const copyButton = document.getElementById('thoughtCopy');
   const closeButton = document.getElementById('thoughtClose');
+  const replayButton = document.getElementById('thoughtReplay');
   const hintElement = section.querySelector('.thought-tree__hint');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   // Precomputed samples work over file:// as well as HTTP, without a tainted Canvas.
-  const posterData = window.MORIATY_POSTER;
-  const timeline = { form: 850, hold: 2000, morph: 2600, end: 4600 };
+  const POSTER_SCRIPT_SRC = 'assets/moriaty-observer-particles.js';
+  let posterData = window.MORIATY_POSTER || null;
+  let posterLoading = null;
+
+  const timeline = { form: 900, hold: 2050, morph: 2850, end: 4900 };
   let posterCache = null;
+  let groundRingsCache = null;
+  let groundCacheX = 0;
+  let groundCacheY = 0;
+  let groundCacheW = 0;
+  let groundCacheH = 0;
   let treeParticles = [];
   let treeInteractive = false;
   const particleColors = ['#b77b40', '#cf9654', '#e0ad68', '#edc483', '#ffe0a6'];
@@ -68,8 +77,10 @@
   let treeHeight = 0;
   let treeWidthRatio = .64;
   let bubbleBottomY = 0;
+  let sphereCx = 0;
+  let sphereCy = 0;
   let particles = [];
-  let ambientParticles = [];
+  let ambientBuckets = [[], [], []];
   let raf = 0;
   let resizeTimer = 0;
   let copyTimer = 0;
@@ -77,7 +88,12 @@
   let ready = false;
   let isInView = false;
   let startTime = 0;
+  let pausedAt = 0;
   let seed = 872341;
+
+  // Reusable phase output to eliminate per-particle heap allocations inside the 60fps loop.
+  const phaseOut = { x: 0, y: 0, alpha: 0, tree: 0, gold: 0 };
+
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -87,10 +103,14 @@
     const t = clamp(value);
     return t * t * (3 - 2 * t);
   };
+  const easeOutCubic = (value) => {
+    const t = 1 - clamp(value);
+    return 1 - t * t * t;
+  };
 
   function particleLimit() {
-    // Keep per-frame canvas work bounded; the full-detail portrait is cached once.
-    return Math.min(7000, Math.max(3600, Math.round(width * height / 230)));
+    // Tuned per-frame budget for steady 60fps across desktop and mobile without losing density.
+    return Math.min(5400, Math.max(2600, Math.round(width * height / 280)));
   }
 
   function makeParticleSprite(color) {
@@ -109,8 +129,55 @@
     return sprite;
   }
 
+  function buildGroundRingsCache() {
+    const baseRadius = Math.min(width * .39, height * .72);
+    const pad = 28;
+    const rx = baseRadius + pad;
+    const ry = baseRadius * .15 + pad;
+    groundCacheW = Math.max(2, Math.ceil(rx * 2));
+    groundCacheH = Math.max(2, Math.ceil(ry * 2));
+    groundCacheX = width * .5 - groundCacheW * .5;
+    groundCacheY = treeTop + treeHeight * .95 - groundCacheH * .5;
+
+    const cache = document.createElement('canvas');
+    cache.width = Math.round(groundCacheW * ratio);
+    cache.height = Math.round(groundCacheH * ratio);
+    const pen = cache.getContext('2d');
+    if (!pen) {
+      groundRingsCache = null;
+      return;
+    }
+    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const cx = groundCacheW * .5;
+    const cy = groundCacheH * .5;
+
+    // Pay the shadowBlur cost once on resize instead of on every animation frame.
+    pen.save();
+    pen.lineWidth = .85;
+    pen.strokeStyle = '#bf8d48';
+    pen.shadowColor = '#d4a14c';
+    pen.shadowBlur = 12;
+    [1, .83, .66, .48, .31, .17].forEach((scale) => {
+      pen.globalAlpha = .1 + (1 - scale) * .18;
+      pen.beginPath();
+      pen.ellipse(cx, cy, baseRadius * scale, baseRadius * scale * .135, 0, 0, Math.PI * 2);
+      pen.stroke();
+    });
+    pen.restore();
+
+    const glow = pen.createRadialGradient(cx, cy, 0, cx, cy, baseRadius * .62);
+    glow.addColorStop(0, 'rgba(211, 157, 78, .17)');
+    glow.addColorStop(.32, 'rgba(161, 104, 43, .085)');
+    glow.addColorStop(1, 'rgba(89, 55, 24, 0)');
+    pen.fillStyle = glow;
+    pen.beginPath();
+    pen.ellipse(cx, cy, baseRadius * .66, baseRadius * .11, 0, 0, Math.PI * 2);
+    pen.fill();
+    groundRingsCache = cache;
+  }
+
   function layoutTree() {
-    // Measure actual visual bottom of the bubble (including any transform) and reserve room above the bottom hint.
+    // Measure actual visual bottom of the bubble and reserve room above the bottom hint.
     const sectionRect = section.getBoundingClientRect();
     const bubbleRect = bubble.getBoundingClientRect();
     const measuredBottom = bubbleRect.height > 0
@@ -119,10 +186,11 @@
     bubbleBottomY = Math.max(140, measuredBottom);
     const hintHeight = hintElement ? hintElement.offsetHeight : 18;
     const bottomReserve = Math.max(54, hintHeight + 40);
-    // Keep crown top cleanly separated below the bubble aura while ground rings sit cleanly above the hint.
     treeTop = Math.max(bubbleBottomY - 12, height * .22);
     treeHeight = Math.max(260, height - bottomReserve - treeTop);
     treeWidthRatio = Math.min(.8, .64 + Math.max(0, 1.3 - width / height) * .2);
+    sphereCx = width * .5;
+    sphereCy = treeTop + treeHeight * .46;
   }
 
   function resize(force = false) {
@@ -140,6 +208,7 @@
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    buildGroundRingsCache();
     if (ready) {
       samplePoster();
       draw(performance.now());
@@ -151,7 +220,7 @@
     resizeTimer = window.setTimeout(() => resize(false), 150);
   }
 
-  function targetPoint(index) {
+  function targetPoint() {
     const targetKind = random();
     const part = targetKind < .77 ? 'crown' : targetKind < .97 ? 'trunk' : 'ground';
     let x;
@@ -178,8 +247,14 @@
       x = .5 + Math.cos(angle) * radius;
       y = .92 + Math.sin(angle) * radius * .075;
     }
-    return { x: width * (.5 + (x - .5) * treeWidthRatio),
-      y: treeTop + y * treeHeight, u: x, v: y, part, seed: random() * Math.PI * 2 };
+    return {
+      x: width * (.5 + (x - .5) * treeWidthRatio),
+      y: treeTop + y * treeHeight,
+      u: x,
+      v: y,
+      part,
+      seed: random() * Math.PI * 2
+    };
   }
 
   function makeParticles(sourcePoints) {
@@ -187,49 +262,93 @@
     const count = sourcePoints.length;
     const treeCount = Math.min(count, particleLimit());
     const sizeScale = clamp(Math.sqrt(width * height / 1200000), .85, 1.3);
+    const maxGatherRadius = Math.min(width * .18, treeHeight * .24);
     particles = [];
     for (let index = 0; index < count; index++) {
       // Every source sample is retained; the tree has its own bounded particle budget.
       const source = sourcePoints[index];
       const belongsToTree = Math.floor((index + 1) * treeCount / count) > Math.floor(index * treeCount / count);
-      const target = targetPoint(index);
-      // Uniform disc projection; every particle shares one circular gathering boundary.
+      const target = targetPoint();
       const gatherAngle = random() * Math.PI * 2;
-      const gatherRadius = Math.sqrt(random()) * Math.min(width * .18, treeHeight * .24);
-      const gatherX = width * .5 + Math.cos(gatherAngle) * gatherRadius;
-      const gatherY = treeTop + treeHeight * .46 + Math.sin(gatherAngle) * gatherRadius;
+      const gatherRadius = Math.sqrt(random()) * maxGatherRadius;
+      const gatherX = sphereCx + Math.cos(gatherAngle) * gatherRadius;
+      const gatherY = sphereCy + Math.sin(gatherAngle) * gatherRadius;
       const depth = random();
       const highlight = random() > .95;
       const colorIndex = highlight ? 4 : Math.min(3, Math.floor(depth * 4));
       const centerDistance = Math.hypot(source.u - .5, source.v - .62);
       const observerCore = Math.abs(source.u - .5) < .08 && source.v > .49 && source.v < .83;
+      // Outer geometry peels into the vortex first; the observer silhouette lingers briefly before dissolving.
+      const morphDelay = observerCore
+        ? .22 + random() * .16
+        : clamp((.52 - centerDistance) * .36 + random() * .16, 0, .24);
+      // Staggered organic growth: ground rings settle first, trunk rises second, crown blooms outward last.
+      const crownDist = Math.hypot(target.u - .5, target.v - .36);
+      const growStart = target.part === 'ground'
+        ? .65 + random() * .05
+        : target.part === 'trunk'
+          ? .68 + (1 - clamp((target.v - .40) / .56)) * .08
+          : .72 + clamp(crownDist * .26, 0, .12) + random() * .03;
+      // Quadratic arc control point gives each rising ember a gentle curved trajectory instead of linear sliding.
+      const arcSign = (target.x >= sphereCx ? 1 : -1) * (.5 + random() * .7);
+      const arcSpread = Math.min(width * .09, 95);
+      const ctrlX = (gatherX + target.x) * .5 + arcSign * arcSpread * (target.part === 'crown' ? .65 : .25);
+      const ctrlY = (gatherY + target.y) * .5 - (target.part === 'ground' ? -18 : 26 + random() * 38);
+      // Gentle tangential swirl during poster-to-sphere collapse.
+      const dxGather = gatherX - source.x;
+      const dyGather = gatherY - source.y;
+      const swirlDir = ((index & 1) ? 1 : -1) * (.14 + random() * .18);
+      const spin = (.65 + depth * .7) * ((index % 3 === 0) ? -1 : 1);
+
       particles.push({
-        sx: source.x, sy: source.y,
-        tx: target.x, ty: target.y, gx: gatherX, gy: gatherY, u: target.u, v: target.v, part: target.part,
-        alpha: 1, radius: source.radius, posterColor: source.color, belongsToTree,
+        sx: source.x,
+        sy: source.y,
+        tx: target.x,
+        ty: target.y,
+        gx: gatherX,
+        gy: gatherY,
+        gDx: gatherX - sphereCx,
+        gDy: gatherY - sphereCy,
+        cx: ctrlX,
+        cy: ctrlY,
+        swirlX: -dyGather * swirlDir,
+        swirlY: dxGather * swirlDir,
+        u: target.u,
+        v: target.v,
+        part: target.part,
+        alpha: 1,
+        radius: source.radius,
+        posterColor: source.color,
+        belongsToTree,
         treeAlpha: belongsToTree ? .54 + depth * .39 : 0,
         treeRadius: (highlight ? 2.5 + random() * .55 : .9 + depth * 1.05) * sizeScale,
         sprite: particleSprites[colorIndex],
         seed: target.seed,
-        formDelay: random() * .45,
-        morphDelay: clamp((centerDistance - .28) * .52 + random() * .24, 0, .52) + (observerCore ? .3 : 0),
-        color: particleColors[colorIndex],
+        formDelay: random() * .42,
+        morphDelay,
+        growStart,
+        spin,
+        highlight,
         observerCore
       });
     }
     treeParticles = particles.filter((particle) => particle.belongsToTree);
     positionThoughtNodes(treeParticles);
-    ambientParticles = Array.from({ length: Math.min(420, Math.max(180, Math.round(width * .28))) }, (_, index) => {
+
+    ambientBuckets = [[], [], []];
+    const ambientCount = Math.min(360, Math.max(150, Math.round(width * .24)));
+    for (let index = 0; index < ambientCount; index++) {
       const angle = index * 2.399963;
       const spread = .18 + ((index * 37) % 101) / 100 * .48;
-      return {
+      const bucket = index % 9 === 0 ? 0 : index % 3 === 0 ? 1 : 2;
+      ambientBuckets[bucket].push({
         x: width * (.5 + Math.cos(angle) * spread),
         y: treeTop + ((index * 53) % 97) / 100 * treeHeight * .62,
-        radius: .35 + ((index * 17) % 10) / 10 * .7,
+        radius: .45 + ((index * 17) % 10) / 10 * .75,
         phase: angle,
         alpha: .08 + ((index * 19) % 10) / 100
-      };
-    });
+      });
+    }
   }
 
   function samplePoster() {
@@ -249,17 +368,22 @@
     const sampleStride = recordCount / sampleCount;
     const points = [];
     for (let index = 0; index < sampleCount; index++) {
-      // Keep the motion samples spread over the whole source image instead of
-      // rendering every poster pixel as an independently animated particle.
+      // Keep motion samples spread evenly across the entire poster image.
       const offset = Math.floor(index * sampleStride) * 5;
       const x = bytes.charCodeAt(offset) | bytes.charCodeAt(offset + 1) << 8;
       const y = bytes.charCodeAt(offset + 2) | bytes.charCodeAt(offset + 3) << 8;
       const color = posterData.palette[bytes.charCodeAt(offset + 4)];
-      points.push({ x: left + x * scale, y: top + y * scale,
-        u: x / posterData.width, v: y / posterData.height, radius, color });
+      points.push({
+        x: left + x * scale,
+        y: top + y * scale,
+        u: x / posterData.width,
+        v: y / posterData.height,
+        radius,
+        color
+      });
     }
     makeParticles(points);
-    // Cache the detailed, stationary portrait; only moving particles need per-frame work.
+    // Cache the full-resolution stationary portrait once per resize.
     posterCache = document.createElement('canvas');
     posterCache.width = canvas.width;
     posterCache.height = canvas.height;
@@ -276,77 +400,113 @@
   }
 
   function drawGroundRings(progress, now) {
-    if (progress <= .01) return;
-    const pulse = reducedMotion.matches ? 0 : Math.sin(now * .0007) * 2;
-    const centerX = width * .5;
-    const centerY = treeTop + treeHeight * .96;
-    const baseRadius = Math.min(width * .39, height * .72);
+    if (progress <= .01 || !groundRingsCache) return;
+    const breath = reducedMotion.matches ? 1 : 1 + Math.sin(now * .00075) * .009;
+    const drawW = groundCacheW * breath;
+    const drawH = groundCacheH * breath;
+    const drawX = width * .5 - drawW * .5;
+    const drawY = groundCacheY + (groundCacheH - drawH) * .5;
     context.save();
-    context.globalAlpha = progress * .34;
-    context.lineWidth = .8;
-    context.strokeStyle = '#bf8d48';
-    context.shadowColor = '#d4a14c';
-    context.shadowBlur = 12;
-    [1, .83, .66, .48, .31, .17].forEach((scale, index) => {
-      const ripple = pulse * (index % 2 ? -1 : 1);
-      context.globalAlpha = progress * (.1 + (1 - scale) * .17);
-      context.beginPath();
-      context.ellipse(centerX, centerY, baseRadius * scale + ripple, baseRadius * scale * .135 + ripple * .22, 0, 0, Math.PI * 2);
-      context.stroke();
-    });
-    const glow = context.createRadialGradient(centerX, centerY, 0, centerX, centerY, baseRadius * .62);
-    glow.addColorStop(0, `rgba(211, 157, 78, ${.16 * progress})`);
-    glow.addColorStop(.3, `rgba(161, 104, 43, ${.08 * progress})`);
-    glow.addColorStop(1, 'rgba(89, 55, 24, 0)');
-    context.globalAlpha = 1;
-    context.fillStyle = glow;
-    context.beginPath();
-    context.ellipse(centerX, centerY, baseRadius * .66, baseRadius * .11, 0, 0, Math.PI * 2);
-    context.fill();
+    context.globalAlpha = progress;
+    context.drawImage(groundRingsCache, drawX, drawY, drawW, drawH);
     context.restore();
   }
 
   function drawAmbient(progress, now) {
     if (progress <= .01) return;
+    const bucketColors = ['#e4c28a', '#c49351', '#986a35'];
+    const staticMode = reducedMotion.matches;
     context.save();
-    ambientParticles.forEach((particle, index) => {
-      const drift = reducedMotion.matches ? 0 : Math.sin(now * .00045 + particle.phase) * 4;
-      context.globalAlpha = particle.alpha * progress;
-      context.fillStyle = index % 9 === 0 ? '#e4c28a' : index % 3 === 0 ? '#c49351' : '#986a35';
-      context.beginPath();
-      context.arc(particle.x + drift, particle.y + (reducedMotion.matches ? 0 : Math.cos(now * .00032 + particle.phase) * 2.5), particle.radius, 0, Math.PI * 2);
-      context.fill();
-    });
+    for (let b = 0; b < 3; b++) {
+      const list = ambientBuckets[b];
+      context.fillStyle = bucketColors[b];
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        const driftX = staticMode ? 0 : Math.sin(now * .00045 + p.phase) * 4;
+        const driftY = staticMode ? 0 : Math.cos(now * .00032 + p.phase) * 2.5;
+        const size = p.radius * 2;
+        context.globalAlpha = p.alpha * progress;
+        context.fillRect(p.x + driftX - p.radius, p.y + driftY - p.radius, size, size);
+      }
+    }
     context.restore();
   }
 
-  function phaseFor(elapsed, particle) {
+  function computePhase(elapsed, particle, out) {
     if (elapsed < timeline.form) {
-      const amount = ease((elapsed / timeline.form - particle.formDelay * .3) / .78);
-      const scatterX = particle.sx + Math.sin(particle.seed) * width * .16;
-      const scatterY = particle.sy + Math.cos(particle.seed * 1.3) * height * .16;
-      return { x: scatterX + (particle.sx - scatterX) * amount,
-        y: scatterY + (particle.sy - scatterY) * amount, alpha: amount, tree: 0, gold: 0 };
+      const amount = easeOutCubic((elapsed / timeline.form - particle.formDelay * .32) / .74);
+      const scatterX = particle.sx + Math.sin(particle.seed) * width * .15;
+      const scatterY = particle.sy + Math.cos(particle.seed * 1.3) * height * .15;
+      out.x = scatterX + (particle.sx - scatterX) * amount;
+      out.y = scatterY + (particle.sy - scatterY) * amount;
+      out.alpha = amount;
+      out.tree = 0;
+      out.gold = 0;
+      return;
     }
     if (elapsed < timeline.hold) {
-      return { x: particle.sx, y: particle.sy, alpha: 1, tree: 0, gold: 0 };
+      out.x = particle.sx;
+      out.y = particle.sy;
+      out.alpha = 1;
+      out.tree = 0;
+      out.gold = 0;
+      return;
     }
+
     const morph = clamp((elapsed - timeline.hold) / timeline.morph);
-    if (morph < .47) {
-      const gather = ease(morph / .47);
-      return { x: particle.sx + (particle.gx - particle.sx) * gather,
-        y: particle.sy + (particle.gy - particle.sy) * gather,
-        alpha: 1 - gather * (particle.belongsToTree ? .3 : 1), tree: 0, gold: gather };
+    const gatherEnd = .50;
+    const sphereEnd = .68;
+
+    // 3a. Staggered vortex collapse using morphDelay and observerCore.
+    if (morph < gatherEnd) {
+      const localStart = particle.morphDelay * .42;
+      const span = Math.max(.14, gatherEnd - localStart);
+      const rawGather = clamp((morph - localStart) / span);
+      const gather = ease(rawGather);
+      const swirl = Math.sin(gather * Math.PI);
+      out.x = particle.sx + (particle.gx - particle.sx) * gather + particle.swirlX * swirl;
+      out.y = particle.sy + (particle.gy - particle.sy) * gather + particle.swirlY * swirl;
+      out.alpha = 1 - gather * (particle.belongsToTree ? .28 : 1);
+      out.tree = 0;
+      out.gold = gather;
+      return;
     }
-    // Hold the complete sphere long enough for its circular outline to read.
-    if (morph < .67) {
-      return { x: particle.gx, y: particle.gy,
-        alpha: particle.belongsToTree ? .7 : 0, tree: 0, gold: 1 };
+
+    if (!particle.belongsToTree) {
+      out.alpha = 0;
+      out.tree = 0;
+      out.gold = 1;
+      return;
     }
-    const form = ease((morph - .67) / .33);
-    return { x: particle.gx + (particle.tx - particle.gx) * form,
-      y: particle.gy + (particle.ty - particle.gy) * form,
-      alpha: particle.belongsToTree ? .7 : 0, tree: form, gold: 1 };
+
+    // Alive rotating + gently inhaling golden sphere during hold window.
+    const sphereSpan = sphereEnd - gatherEnd;
+    const sphereProgress = clamp((morph - gatherEnd) / sphereSpan);
+    const rotAngle = sphereProgress * 1.1 * particle.spin;
+    const cosA = Math.cos(rotAngle);
+    const sinA = Math.sin(rotAngle);
+    const inhale = 1 - .085 * Math.sin(sphereProgress * Math.PI);
+    const rx = sphereCx + (particle.gDx * cosA - particle.gDy * sinA) * inhale;
+    const ry = sphereCy + (particle.gDx * sinA + particle.gDy * cosA) * inhale;
+
+    if (morph < particle.growStart) {
+      out.x = rx;
+      out.y = ry;
+      out.alpha = .72 + .12 * Math.sin(sphereProgress * Math.PI);
+      out.tree = 0;
+      out.gold = 1;
+      return;
+    }
+
+    // 3c. Layered curved bloom along quadratic Bézier paths.
+    const growSpan = Math.max(.14, 1 - particle.growStart);
+    const form = easeOutCubic((morph - particle.growStart) / growSpan);
+    const omt = 1 - form;
+    out.x = omt * omt * rx + 2 * omt * form * particle.cx + form * form * particle.tx;
+    out.y = omt * omt * ry + 2 * omt * form * particle.cy + form * form * particle.ty;
+    out.alpha = .74;
+    out.tree = form;
+    out.gold = 1;
   }
 
   function drawTether(selected, now) {
@@ -394,60 +554,170 @@
     if (!context || !ready || !width || !height) return;
     context.clearRect(0, 0, width, height);
     const elapsed = started ? now - startTime : 0;
-    const treeProgress = ease((elapsed - timeline.hold - timeline.morph * .67) / (timeline.morph * .33));
+    const treeProgress = ease((elapsed - timeline.hold - timeline.morph * .65) / (timeline.morph * .35));
     const interactive = elapsed >= timeline.end;
     if (interactive !== treeInteractive) setTreeInteractive(interactive);
+
+    // Pure hold frame: single cached portrait draw.
     if (elapsed >= timeline.form && elapsed < timeline.hold && posterCache) {
       context.drawImage(posterCache, 0, 0, width, height);
       return;
     }
+
     drawGroundRings(treeProgress, now);
     drawAmbient(treeProgress, now);
+
+    // Smooth cross-fade out of full-resolution portrait as morph begins (eliminates sudden pop).
+    let posterOverlayAlpha = 0;
+    if (posterCache) {
+      if (elapsed > timeline.form - 260 && elapsed < timeline.form) {
+        posterOverlayAlpha = ease((elapsed - (timeline.form - 260)) / 260);
+      } else if (elapsed >= timeline.hold && elapsed < timeline.hold + 320) {
+        posterOverlayAlpha = 1 - ease((elapsed - timeline.hold) / 320);
+      }
+    }
+
     context.save();
     const settled = elapsed >= timeline.end;
     const idle = settled && !reducedMotion.matches;
-    const selected = thoughtNodes[currentThoughtIndex()];
+    const activeIndex = currentThoughtIndex();
+    const selected = activeIndex >= 0 ? thoughtNodes[activeIndex] : null;
+    const hasHoverOrFocus = hoveredNode >= 0 || focusedNode >= 0;
+    const nearRadius = Math.min(46, width * .055);
+    const nearRadiusSq = nearRadius * nearRadius;
     const visibleParticles = settled ? treeParticles : particles;
-    visibleParticles.forEach((particle) => {
-      const point = phaseFor(elapsed, particle);
-      if (point.alpha <= .001 && point.tree <= .001) return;
-      const nearActive = treeInteractive && selected && Math.hypot(particle.tx - selected.x, particle.ty - selected.y) < Math.min(44, width * .055);
+    const count = visibleParticles.length;
+
+    for (let i = 0; i < count; i++) {
+      const particle = visibleParticles[i];
+      let px;
+      let py;
+      let baseAlpha;
+      let treeAmt;
+      let goldAmt;
+
+      if (settled) {
+        px = particle.tx;
+        py = particle.ty;
+        baseAlpha = particle.treeAlpha;
+        treeAmt = 1;
+        goldAmt = 1;
+      } else {
+        computePhase(elapsed, particle, phaseOut);
+        if (phaseOut.alpha <= .001 && phaseOut.tree <= .001) continue;
+        px = phaseOut.x;
+        py = phaseOut.y;
+        baseAlpha = phaseOut.alpha + (particle.treeAlpha - phaseOut.alpha) * phaseOut.tree;
+        treeAmt = phaseOut.tree;
+        goldAmt = phaseOut.gold;
+      }
+
+      let nearActive = false;
+      if (treeInteractive && selected) {
+        const dx = particle.tx - selected.x;
+        const dy = particle.ty - selected.y;
+        nearActive = dx * dx + dy * dy < nearRadiusSq;
+      }
+
       const drift = idle && !particle.thoughtNode ? Math.sin(now * .00075 + particle.seed) * 1.25 : 0;
-      const hoverBoost = (hoveredNode >= 0 || focusedNode >= 0) && nearActive ? .3 : 0;
-      const clickBoost = pinnedNode >= 0 && nearActive ? .16 : 0;
+      const hoverBoost = hasHoverOrFocus && nearActive ? .3 : 0;
+      const clickBoost = pinnedNode >= 0 && nearActive ? .18 : 0;
       const breathing = idle ? 1 + Math.sin(now * .001 + particle.seed) * .07 : 1;
-      const alpha = (point.alpha + (particle.treeAlpha - point.alpha) * point.tree) * (1 + hoverBoost + clickBoost) * breathing;
-      if (alpha <= .001) return;
-      context.globalAlpha = clamp(alpha, 0, 1);
-      const radius = (particle.radius + (particle.treeRadius - particle.radius) * Math.max(point.tree, point.gold)) * (nearActive ? 1.16 : 1);
-      if (point.gold <= .04 && point.tree <= 0) {
-        // Crisp source-colored grains preserve lettering, masonry and the observer silhouette.
+      const alpha = baseAlpha * (1 + hoverBoost + clickBoost) * breathing;
+      if (alpha <= .001) continue;
+
+      const radius = (particle.radius + (particle.treeRadius - particle.radius) * Math.max(treeAmt, goldAmt)) * (nearActive ? 1.18 : 1);
+
+      if (goldAmt <= .001 && treeAmt <= 0) {
+        context.globalAlpha = clamp(alpha, 0, 1);
         context.fillStyle = particle.posterColor;
-        context.fillRect(point.x - radius, point.y - radius, radius * 2, radius * 2);
+        context.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+      } else if (goldAmt < .42 && treeAmt <= 0) {
+        // Smooth ink-to-stardust material dissolve instead of a 1-frame jump.
+        const blend = ease(goldAmt / .42);
+        const grainAlpha = clamp(alpha * (1 - blend), 0, 1);
+        if (grainAlpha > .01) {
+          context.globalAlpha = grainAlpha;
+          context.fillStyle = particle.posterColor;
+          context.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+        }
+        const glowAlpha = clamp(alpha * blend, 0, 1);
+        if (glowAlpha > .01) {
+          const size = radius * 6;
+          context.globalAlpha = glowAlpha;
+          context.drawImage(particle.sprite, px - size * .5, py - size * .5, size, size);
+        }
       } else {
         const size = radius * 6;
-        context.drawImage(particle.sprite, point.x - size / 2, point.y + drift - size / 2, size, size);
+        context.globalAlpha = clamp(alpha, 0, 1);
+        context.drawImage(particle.sprite, px - size * .5, py + drift - size * .5, size, size);
       }
-    });
+    }
     context.restore();
+
+    if (posterOverlayAlpha > .01 && posterCache) {
+      context.save();
+      context.globalAlpha = posterOverlayAlpha;
+      context.drawImage(posterCache, 0, 0, width, height);
+      context.restore();
+    }
+
     drawTether(selected, now);
   }
 
   function frame(now) {
     draw(now);
-    if (!reducedMotion.matches) raf = window.requestAnimationFrame(frame);
+    if (!reducedMotion.matches && isInView && !document.hidden) {
+      raf = window.requestAnimationFrame(frame);
+    } else {
+      raf = 0;
+    }
+  }
+
+  function pauseLoop() {
+    if (raf) {
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    if (started && !treeInteractive && !pausedAt) {
+      pausedAt = performance.now();
+    }
+  }
+
+  function resumeLoop() {
+    if (!started || !ready || !isInView || document.hidden) return;
+    if (pausedAt) {
+      startTime += performance.now() - pausedAt;
+      pausedAt = 0;
+    }
+    if (reducedMotion.matches) {
+      draw(performance.now());
+      return;
+    }
+    if (!raf) raf = window.requestAnimationFrame(frame);
   }
 
   function startAnimation() {
     if (started || !ready) return;
     started = true;
+    pausedAt = 0;
     startTime = performance.now();
     if (reducedMotion.matches) {
       startTime -= timeline.end;
       draw(performance.now());
       return;
     }
-    raf = window.requestAnimationFrame(frame);
+    if (!raf) raf = window.requestAnimationFrame(frame);
+  }
+
+  function replayAnimation() {
+    if (!ready || reducedMotion.matches) return;
+    dismissThought();
+    setTreeInteractive(false);
+    started = true;
+    pausedAt = 0;
+    startTime = performance.now();
+    if (!raf) raf = window.requestAnimationFrame(frame);
   }
 
   function currentThoughtIndex() {
@@ -563,6 +833,10 @@
       event.stopPropagation();
       dismissThought();
     });
+    replayButton?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      replayAnimation();
+    });
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') dismissThought();
       if (!treeInteractive || !isInView) return;
@@ -580,7 +854,7 @@
       }
     });
     section.addEventListener('click', (event) => {
-      if (!event.target.closest('.thought-node, #thoughtBubble')) dismissThought();
+      if (!event.target.closest('.thought-node, #thoughtBubble, .thought-tree__tools')) dismissThought();
     });
     // Close the thought when leaving this chapter.
     window.addEventListener('scroll', () => {
@@ -634,6 +908,9 @@
     const nearestGap = Math.sqrt(Math.min(...anchors.flatMap((anchor, index) =>
       anchors.slice(index + 1).map((other) => distance(anchor, other)))));
     const hitSize = Math.max(24, Math.min(44, nearestGap - 4));
+    const centerX = width * .5;
+    const centerY = treeTop + treeHeight * .33;
+    const maxDist = Math.max(1, ...anchors.map((a) => Math.hypot(a.tx - centerX, a.ty - centerY)));
     points.forEach((point) => { point.thoughtNode = false; });
     anchors.forEach((particle, index) => {
       particle.thoughtNode = true;
@@ -641,7 +918,9 @@
       node.x = particle.tx;
       node.y = particle.ty;
       node.particle = particle;
+      const radialNorm = Math.hypot(particle.tx - centerX, particle.ty - centerY) / maxDist;
       node.button.style.setProperty('--node-size', `${hitSize}px`);
+      node.button.style.setProperty('--reveal-delay', `${Math.round(radialNorm * 460)}ms`);
       node.button.style.left = `${particle.tx / width * 100}%`;
       node.button.style.top = `${particle.ty / height * 100}%`;
     });
@@ -666,8 +945,8 @@
     seed = 872341;
     const dots = document.createDocumentFragment();
     const fallbackPoints = [];
-    for (let index = 0; index < Math.min(8000, particleLimit()); index++) {
-      const point = targetPoint(index);
+    for (let index = 0; index < Math.min(5400, particleLimit()); index++) {
+      const point = targetPoint();
       fallbackPoints.push({ ...point, tx: point.x, ty: point.y });
       const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       dot.setAttribute('cx', point.x);
@@ -683,6 +962,51 @@
     setTreeInteractive(true);
   }
 
+  function ensurePosterData() {
+    if (posterData?.points) return Promise.resolve(posterData);
+    if (window.MORIATY_POSTER?.points) {
+      posterData = window.MORIATY_POSTER;
+      return Promise.resolve(posterData);
+    }
+    if (posterLoading) return posterLoading;
+    posterLoading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = POSTER_SCRIPT_SRC;
+      script.async = true;
+      script.onload = () => {
+        if (window.MORIATY_POSTER?.points) {
+          posterData = window.MORIATY_POSTER;
+          resolve(posterData);
+        } else {
+          reject(new Error('Poster particle payload missing after load.'));
+        }
+      };
+      script.onerror = () => reject(new Error('Failed to load observer particle data.'));
+      document.head.appendChild(script);
+    });
+    return posterLoading;
+  }
+
+  function initParticles() {
+    if (ready) return;
+    ensurePosterData()
+      .then(() => {
+        resize(true);
+        samplePoster();
+        ready = true;
+        if (isInView) {
+          startAnimation();
+        } else {
+          draw(performance.now());
+        }
+      })
+      .catch((error) => {
+        console.warn('The observer particle data could not be loaded.', error);
+        showFallbackTree();
+        window.addEventListener('resize', showFallbackTree, { passive: true });
+      });
+  }
+
   createThoughtNodes();
   setTreeInteractive(false);
   if (!context) {
@@ -691,14 +1015,18 @@
     return;
   }
   resize(true);
-  try {
-    samplePoster();
-    ready = true;
-  } catch (error) {
-    console.warn('The observer particle data could not be loaded.', error);
-    showFallbackTree();
-    window.addEventListener('resize', showFallbackTree, { passive: true });
-    return;
+
+  // Lazy-load the 320KB poster particle payload only when the visitor nears the Thought Tree.
+  if (location.hash === '#thoughtTree') {
+    initParticles();
+  } else {
+    const prefetchObserver = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        prefetchObserver.disconnect();
+        initParticles();
+      }
+    }, { rootMargin: '700px 0px' });
+    prefetchObserver.observe(section);
   }
 
   const observer = new IntersectionObserver((entries) => {
@@ -706,23 +1034,37 @@
     if (!entry) return;
     isInView = entry.isIntersecting;
     if (isInView) {
-      startAnimation();
-      if (started && ready && !reducedMotion.matches && !raf) raf = window.requestAnimationFrame(frame);
-    } else if (raf) {
-      window.cancelAnimationFrame(raf);
-      raf = 0;
+      initParticles();
+      if (ready) {
+        if (!started) {
+          startAnimation();
+        } else {
+          resumeLoop();
+        }
+      }
+    } else {
+      pauseLoop();
     }
   }, { threshold: .28 });
   observer.observe(section);
   window.addEventListener('resize', scheduleResize, { passive: true });
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      pauseLoop();
+    } else {
+      resumeLoop();
+    }
+  });
+
   reducedMotion.addEventListener?.('change', () => {
     if (reducedMotion.matches) {
-      if (raf) window.cancelAnimationFrame(raf);
-      raf = 0;
+      pauseLoop();
+      pausedAt = 0;
       if (started) startTime = performance.now() - timeline.end;
       draw(performance.now());
     } else if (started && ready && isInView && !raf) {
+      pausedAt = 0;
       startTime = performance.now() - timeline.end;
       raf = window.requestAnimationFrame(frame);
     }
