@@ -397,9 +397,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .thought-tree__bubble::before {
   position: absolute;
   z-index: 0;
-  inset: -12px -18px;
+  inset: -24px -32px;
   background: url("assets/thought-nebula-ring.webp") center / 100% 100% no-repeat;
-  mask-image: radial-gradient(ellipse 48% 44% at 50% 50%, #000 38%, #000c 66%, transparent 95%);
   content: "";
   pointer-events: none;
   animation: thought-nebula 6s ease-in-out infinite;
@@ -574,7 +573,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .thought-tree__idle { top: 96px; gap: 9px; }
   .thought-tree__idle-lead { font-size: 13.5px; letter-spacing: .08em; }
   .thought-tree__bubble { top: 68px; width: min(560px, calc(100% - 16px)); min-height: 174px; padding: 30px 38px; }
-  .thought-tree__bubble::before { inset: -10px -12px; }
+  .thought-tree__bubble::before { inset: -16px -14px; }
   .thought-tree__bubble p { max-width: 19em; font-size: 14.5px; line-height: 1.68; }
   .thought-tree__bubble-actions { gap: 6px; }
   .thought-tree__bubble-btn { padding: 2px 8px; font-size: 10px; }

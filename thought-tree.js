@@ -14,6 +14,7 @@
   const copyButton = document.getElementById('thoughtCopy');
   const closeButton = document.getElementById('thoughtClose');
   const replayButton = document.getElementById('thoughtReplay');
+  const idleStage = document.getElementById('thoughtIdle');
   const startBrowseButton = document.getElementById('thoughtStartBrowse');
   const hintElement = section.querySelector('.thought-tree__hint');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -816,6 +817,11 @@
       copyButton.textContent = '复制';
     }
     section.classList.toggle('thought-tree--has-active', visible);
+    if (idleStage) {
+      const idleVisible = treeInteractive && !visible;
+      idleStage.inert = !idleVisible;
+      idleStage.setAttribute('aria-hidden', String(!idleVisible));
+    }
     bubble.classList.toggle('is-visible', visible);
     bubble.classList.toggle('is-pinned', showingPinned);
     bubble.setAttribute('aria-hidden', String(!visible));
@@ -1060,6 +1066,11 @@
     treeInteractive = interactive;
     section.classList.toggle('thought-tree--ready', interactive);
     nodeLayer.inert = !interactive;
+    if (idleStage) {
+      const idleVisible = interactive && currentThoughtIndex() < 0;
+      idleStage.inert = !idleVisible;
+      idleStage.setAttribute('aria-hidden', String(!idleVisible));
+    }
     thoughtNodes.forEach(({ button }) => { button.disabled = !interactive; });
     if (!interactive) dismissThought();
   }
